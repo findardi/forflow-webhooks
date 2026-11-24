@@ -182,9 +182,11 @@
 						<td class="act-col">
 							{#if m.delivery_id}
 								<a
-									class="eye"
-									href="/applications/{appId}/deliveries/{m.delivery_id}"
-									title="View attempts"
+									class="icon-btn tip-end"
+									href="/applications/{appId}/deliveries/{m.delivery_id}{endpointId
+										? `?endpoint=${endpointId}`
+										: ''}"
+									data-tip="View attempts"
 									aria-label="View attempts of the delivery to {m.endpoint_url ?? 'this endpoint'}"
 								>
 									<svg
@@ -342,20 +344,6 @@
 	.act-col {
 		width: 56px;
 		padding: 10px 20px 0 0;
-	}
-
-	.eye {
-		display: grid;
-		place-items: center;
-		width: 32px;
-		height: 32px;
-		border-radius: var(--radius-s);
-		color: var(--ink-2);
-	}
-
-	.eye:hover {
-		background: var(--ground);
-		color: var(--ink);
 	}
 
 	.status-col {

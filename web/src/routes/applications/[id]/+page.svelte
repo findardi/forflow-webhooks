@@ -103,9 +103,34 @@
 	<title>{data.application.name} · Forflow</title>
 </svelte:head>
 
+{#snippet icon(name: 'copy' | 'check' | 'trash' | 'rotate')}
+	<svg
+		viewBox="0 0 24 24"
+		width="18"
+		height="18"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.5"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		aria-hidden="true"
+	>
+		{#if name === 'copy'}
+			<rect x="9" y="9" width="11" height="11" rx="2" />
+			<path d="M15 5H7a2 2 0 0 0-2 2v8" />
+		{:else if name === 'check'}
+			<path d="m5 12.5 4.5 4.5L19 7.5" />
+		{:else if name === 'trash'}
+			<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5" />
+		{:else}
+			<path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5" />
+			<path d="M20 4v4.5h-4.5" />
+		{/if}
+	</svg>
+{/snippet}
+
 <section class="panel">
 	<header>
-		<a class="back" href="/applications">All applications</a>
 		<div class="title">
 			<h1>{data.application.name}</h1>
 			<p class="meta">
@@ -115,16 +140,26 @@
 			</p>
 		</div>
 		<div class="actions">
-			<button class="btn btn-ghost" onclick={copyId}>
-				<span aria-live="polite">{copyLabel}</span>
+			<button
+				class="icon-btn ghost"
+				data-tip={copyLabel}
+				aria-label="Copy application ID"
+				onclick={copyId}
+			>
+				{@render icon(copyLabel === 'Copied' ? 'check' : 'copy')}
 			</button>
+			<span class="sr-only" aria-live="polite">{copyLabel === 'Copy ID' ? '' : copyLabel}</span>
 			<button
 				id="delete-app"
-				class="btn btn-ghost"
+				class="icon-btn ghost tip-end"
+				data-tip="Delete application…"
+				aria-label="Delete application"
 				aria-expanded={confirmOpen}
 				aria-controls="delete-app-form"
-				onclick={() => (confirmOpen ? closeConfirm() : (confirmOpen = true))}>Delete…</button
+				onclick={() => (confirmOpen ? closeConfirm() : (confirmOpen = true))}
 			>
+				{@render icon('trash')}
+			</button>
 		</div>
 	</header>
 
@@ -171,15 +206,6 @@
 			{/if}
 		</form>
 	{/if}
-
-	<nav class="tabs" aria-label="Application sections">
-		<a
-			href="/applications/{data.application.id}"
-			aria-current={data.tab === 'endpoints' ? 'page' : undefined}
-			>Endpoints <span class="count">{n}</span></a
-		>
-		<a href="?tab=messages" aria-current={data.tab === 'messages' ? 'page' : undefined}>Messages</a>
-	</nav>
 
 	{#if data.tab === 'messages'}
 		<Messages
@@ -243,9 +269,18 @@
 						aria-describedby="secret-note"
 						{@attach selectAll}
 					/>
-					<button type="button" class="btn btn-ghost" onclick={() => copySecret(r.secret)}>
-						<span aria-live="polite">{secretCopyLabel}</span>
+					<button
+						type="button"
+						class="icon-btn ghost tip-end"
+						data-tip={secretCopyLabel}
+						aria-label="Copy signing secret"
+						onclick={() => copySecret(r.secret)}
+					>
+						{@render icon(secretCopyLabel === 'Copied' ? 'check' : 'copy')}
 					</button>
+					<span class="sr-only" aria-live="polite"
+						>{secretCopyLabel === 'Copy secret' ? '' : secretCopyLabel}</span
+					>
 				</div>
 				<p id="secret-note" class="note">
 					{#if r.kind === 'created'}
@@ -324,19 +359,25 @@
 										<button
 											type="button"
 											id="rot-{ep.id}"
-											class="text-btn"
+											class="icon-btn"
+											data-tip="Rotate secret"
 											aria-expanded={rotateFor === ep.id}
 											aria-controls="rotate-{ep.id}"
 											onclick={() => (rotateFor === ep.id ? closeRotate() : (rotateFor = ep.id))}
-											aria-label="Rotate signing secret of {ep.url}">Rotate secret</button
+											aria-label="Rotate signing secret of {ep.url}"
 										>
+											{@render icon('rotate')}
+										</button>
 										<button
 											type="button"
 											id="del-{ep.id}"
-											class="text-btn"
+											class="icon-btn tip-end"
+											data-tip="Delete"
 											onclick={() => (armed = ep.id)}
-											aria-label="Delete endpoint {ep.url}">Delete</button
+											aria-label="Delete endpoint {ep.url}"
 										>
+											{@render icon('trash')}
+										</button>
 									{/if}
 								</td>
 							</tr>
@@ -402,10 +443,6 @@
 		border-bottom: 1px solid var(--rule);
 	}
 
-	.back {
-		display: none;
-	}
-
 	.title {
 		min-width: 0;
 	}
@@ -430,38 +467,6 @@
 		gap: 8px;
 		padding: 20px 28px;
 		border-bottom: 1px solid var(--rule);
-	}
-
-	/* Same voice as the top bar: current tab is graphite 600, the rest graphite 2. */
-	.tabs {
-		display: flex;
-		gap: 28px;
-		padding: 0 28px;
-		border-bottom: 1px solid var(--rule);
-	}
-
-	.tabs a {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		height: 48px;
-		color: var(--ink-2);
-		text-decoration: none;
-	}
-
-	.tabs a:hover {
-		color: var(--ink);
-	}
-
-	.tabs a[aria-current='page'] {
-		color: var(--ink);
-		font-weight: 600;
-	}
-
-	.count {
-		color: var(--ink-2);
-		font-weight: 400;
-		font-variant-numeric: tabular-nums;
 	}
 
 	.row {
@@ -516,8 +521,11 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* Wide enough for the armed Delete + Cancel pair, so arming a row never shifts the columns. */
 	.act {
-		width: 1%;
+		box-sizing: content-box;
+		width: 145px;
+		min-width: 145px;
 		padding-block: 9px;
 		text-align: right;
 		white-space: nowrap;
@@ -635,8 +643,8 @@
 		margin-left: -4px;
 	}
 
-	.act .text-btn + .text-btn {
-		margin-left: 12px;
+	.act .icon-btn + .icon-btn {
+		margin-left: 4px;
 	}
 
 	.danger strong {
@@ -664,12 +672,6 @@
 			padding: 20px 16px;
 		}
 
-		.back {
-			display: block;
-			flex-basis: 100%;
-			color: var(--ink-2);
-		}
-
 		h1 {
 			font-size: 24px;
 		}
@@ -677,10 +679,6 @@
 		form,
 		.strip {
 			padding: 16px;
-		}
-
-		.tabs {
-			padding: 0 16px;
 		}
 
 		.row {
@@ -697,13 +695,9 @@
 			display: none;
 		}
 
-		.act .text-btn {
-			display: block;
-			margin-left: auto;
-		}
-
-		.act .text-btn + .text-btn {
-			margin-left: auto;
+		.act {
+			width: 1%;
+			min-width: 0;
 		}
 	}
 </style>

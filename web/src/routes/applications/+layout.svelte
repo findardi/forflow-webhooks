@@ -1,103 +1,164 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
-	let creating = $state(false);
-	const createError = $derived(
-		page.form && 'name' in page.form ? (page.form.message as string) : undefined
+	const app = $derived(data.applications.find((a) => a.id === page.params.id));
+	const deliveryId = $derived(page.params.deliveryId);
+	const onMessages = $derived(!deliveryId && page.url.searchParams.get('tab') === 'messages');
+	const onEndpoints = $derived(!deliveryId && !onMessages);
+	const endpoint = $derived(page.url.searchParams.get('endpoint'));
+	const messagesHref = $derived(
+		`/applications/${app?.id}?tab=messages${endpoint ? `&endpoint=${encodeURIComponent(endpoint)}` : ''}`
 	);
+	const endpointCount = $derived(page.data.endpoints?.length);
+
+	let switching = $state(false);
+	afterNavigate(() => (switching = false));
 </script>
 
-<div class="split" class:has-selection={page.params.id}>
-	<section class="panel list" aria-labelledby="apps-heading">
-		<div class="list-head">
-			<h2 id="apps-heading" class="label">Applications</h2>
-			<span class="label count">{data.applications.length}</span>
-		</div>
+{#snippet chevron()}
+	<svg
+		class="chevron"
+		viewBox="0 0 24 24"
+		width="16"
+		height="16"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.5"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+		aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg
+	>
+{/snippet}
 
-		{#if data.applications.length}
-			<ul>
-				{#each data.applications as app (app.id)}
-					<li>
-						<a
-							href="/applications/{app.id}"
-							aria-current={page.params.id === app.id ? 'page' : undefined}
-						>
-							<span class="name">{app.name}</span>
-							<span class="mono short">{app.id.slice(0, 8)}</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
-		{/if}
+<div class="shell">
+	<aside class="rail">
+		<a class="brand" href="/applications">Forflow</a>
 
-		<form
-			method="POST"
-			action="?/create"
-			use:enhance={() => {
-				creating = true;
-				return async ({ update }) => {
-					await update();
-					creating = false;
-				};
-			}}
-		>
-			<label for="app-name" class="label">New application</label>
-			<div class="row">
-				<input
-					id="app-name"
-					class="field"
-					name="name"
-					required
-					maxlength="100"
-					autocomplete="off"
-					placeholder="billing-service"
-					aria-invalid={createError ? 'true' : undefined}
-					aria-describedby={createError ? 'app-name-error' : undefined}
-				/>
-				<button
-					class="btn"
-					class:btn-key={!page.params.id}
-					class:btn-ghost={!!page.params.id}
-					disabled={creating}>Create</button
-				>
-			</div>
-			{#if createError}
-				<p id="app-name-error" class="error">{createError}</p>
+		<nav class="rail-nav" aria-label="Main">
+			<a class="item domain" href="/applications" aria-current={app ? undefined : 'page'}
+				>Applications <span class="count">{data.applications.length}</span></a
+			>
+
+			{#if app}
+				<div class="scope">
+					<p class="label scope-label" id="scope-label">Application</p>
+					<details class="switch" bind:open={switching}>
+						<summary aria-describedby="scope-label">
+							<span class="switch-name">{app.name}</span>
+							{@render chevron()}
+						</summary>
+						<ul class="switch-list">
+							{#each data.applications as a (a.id)}
+								<li>
+									<a
+										class="item"
+										href="/applications/{a.id}"
+										aria-current={a.id === app.id ? 'true' : undefined}
+									>
+										<span class="name">{a.name}</span>
+										<span class="mono short">{a.id.slice(0, 8)}</span>
+									</a>
+								</li>
+							{/each}
+							<li class="all"><a class="item" href="/applications">All applications</a></li>
+						</ul>
+					</details>
+
+					<ul class="sections">
+						<li>
+							<a
+								class="item"
+								href="/applications/{app.id}"
+								aria-current={onEndpoints ? 'page' : undefined}
+								>Endpoints
+								{#if endpointCount !== undefined}<span class="count">{endpointCount}</span>{/if}</a
+							>
+						</li>
+						<li>
+							<a
+								class="item"
+								class:ancestor={deliveryId}
+								href={messagesHref}
+								aria-current={onMessages ? 'page' : undefined}>Messages</a
+							>
+						</li>
+						{#if deliveryId}
+							<li>
+								<a class="item sub" href={page.url.pathname + page.url.search} aria-current="page"
+									>Delivery <span class="mono short">{deliveryId.slice(0, 8)}</span></a
+								>
+							</li>
+						{/if}
+					</ul>
+				</div>
 			{/if}
-		</form>
-	</section>
+		</nav>
+	</aside>
 
-	<div class="detail">
-		<!-- Remount per application so page state (armed deletes, copy label) never leaks across. -->
-		{#key page.params.id}
-			{@render children()}
-		{/key}
+	<div class="main-col">
+		<nav class="crumbs" aria-label="Breadcrumb">
+			<ol>
+				{#if app}
+					<li><a href="/applications">Applications</a></li>
+					<li><a href="/applications/{app.id}">{app.name}</a></li>
+					{#if deliveryId}
+						<li><a href={messagesHref}>Messages</a></li>
+						<li aria-current="page">
+							Delivery <span class="mono">{deliveryId.slice(0, 8)}</span>
+						</li>
+					{:else}
+						<li aria-current="page">{onMessages ? 'Messages' : 'Endpoints'}</li>
+					{/if}
+				{:else}
+					<li aria-current="page">Applications</li>
+				{/if}
+			</ol>
+		</nav>
+
+		<main>
+			<!-- Remount per application so page state (armed deletes, copy label) never leaks across. -->
+			{#key page.params.id}
+				{@render children()}
+			{/key}
+		</main>
 	</div>
 </div>
 
 <style>
-	.split {
+	.shell {
 		display: grid;
-		grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
-		gap: 24px;
-		align-items: start;
-		max-width: 1600px;
-		margin: 0 auto;
+		grid-template-columns: 248px minmax(0, 1fr);
+		min-height: 100dvh;
 	}
 
-	.list-head {
+	.rail {
+		position: sticky;
+		top: 0;
+		height: 100dvh;
+		overflow-y: auto;
+		border-right: 1px solid var(--rule);
+		background: var(--panel);
+	}
+
+	.brand {
 		display: flex;
-		justify-content: space-between;
-		padding: 18px 22px;
+		align-items: center;
+		height: 64px;
+		padding: 0 24px;
 		border-bottom: 1px solid var(--rule);
+		font-size: 18px;
+		font-weight: 600;
+		text-decoration: none;
 	}
 
-	.count {
-		font-variant-numeric: tabular-nums;
+	.rail-nav {
+		display: grid;
+		gap: 20px;
+		padding: 16px 12px;
 	}
 
 	ul {
@@ -106,28 +167,84 @@
 		list-style: none;
 	}
 
-	li a {
+	.item {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
-		align-items: baseline;
-		gap: 16px;
-		padding: 14px 22px;
-		border-bottom: 1px solid var(--rule-soft);
+		gap: 12px;
+		min-height: 36px;
+		padding: 0 12px;
+		border-radius: var(--radius-s);
+		color: var(--ink-2);
 		text-decoration: none;
 	}
 
-	li a:hover {
+	.item:hover {
 		background: var(--panel-sunk);
+		color: var(--ink);
 	}
 
-	li a[aria-current='page'] {
+	.item[aria-current] {
 		background: var(--ground);
-	}
-
-	li a[aria-current='page'] .name {
+		color: var(--ink);
 		font-weight: 600;
 	}
 
+	.item.ancestor {
+		color: var(--ink);
+	}
+
+	.sub {
+		justify-content: flex-start;
+		gap: 8px;
+		margin-left: 12px;
+	}
+
+	.count {
+		color: var(--ink-2);
+		font-weight: 400;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.short {
+		color: var(--ink-2);
+		font-weight: 400;
+	}
+
+	.scope {
+		display: grid;
+		gap: 8px;
+		padding-top: 20px;
+		border-top: 1px solid var(--rule-soft);
+	}
+
+	.scope-label {
+		padding: 0 12px;
+	}
+
+	summary {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		height: 42px;
+		padding: 0 10px 0 12px;
+		border: 1px solid var(--field);
+		border-radius: var(--radius-s);
+		font-weight: 600;
+		list-style: none;
+		cursor: pointer;
+	}
+
+	summary::-webkit-details-marker {
+		display: none;
+	}
+
+	summary:hover {
+		border-color: var(--ink-3);
+	}
+
+	.switch-name,
 	.name {
 		min-width: 0;
 		overflow: hidden;
@@ -135,30 +252,151 @@
 		white-space: nowrap;
 	}
 
-	.short {
+	.chevron {
+		flex: none;
+		color: var(--ink-2);
+		transition: transform 120ms ease-out;
+	}
+
+	details[open] .chevron {
+		transform: rotate(180deg);
+	}
+
+	.switch-list {
+		max-height: 50vh;
+		margin-top: 6px;
+		padding: 4px;
+		overflow-y: auto;
+		border: 1px solid var(--rule);
+		border-radius: var(--radius-s);
+	}
+
+	.switch-list .item[aria-current] .name {
+		font-weight: 600;
+	}
+
+	.switch-list .item {
+		font-weight: 400;
+	}
+
+	.all {
+		margin-top: 4px;
+		padding-top: 4px;
+		border-top: 1px solid var(--rule-soft);
+	}
+
+	.sections {
+		display: grid;
+		gap: 2px;
+		margin-top: 8px;
+	}
+
+	.crumbs {
+		display: flex;
+		align-items: center;
+		height: 64px;
+		padding: 0 max(40px, (100% - 1240px) / 2 + 40px);
+		border-bottom: 1px solid var(--rule);
+	}
+
+	ol {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		list-style: none;
 		color: var(--ink-2);
 	}
 
-	form {
-		display: grid;
-		gap: 8px;
-		padding: 18px 22px 22px;
+	ol li {
+		display: flex;
+		align-items: center;
+		min-width: 0;
+		white-space: nowrap;
 	}
 
-	.row {
-		display: flex;
-		gap: 10px;
+	ol li + li::before {
+		content: '/';
+		padding: 0 10px;
+		color: var(--grille);
+	}
+
+	ol a {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		text-decoration: none;
+	}
+
+	ol a:hover {
+		color: var(--ink);
+		text-decoration: underline;
+	}
+
+	ol [aria-current] {
+		gap: 6px;
+		color: var(--ink);
+		font-weight: 600;
+	}
+
+	ol [aria-current] .mono {
+		font-weight: 400;
+	}
+
+	main {
+		max-width: 1240px;
+		margin-inline: auto;
+		padding: 28px 40px 40px;
 	}
 
 	@media (max-width: 800px) {
-		.split {
+		.shell {
 			grid-template-columns: minmax(0, 1fr);
-			gap: 16px;
+			align-content: start;
 		}
 
-		/* On a selected application, the detail owns the small screen; it links back. */
-		.has-selection .list {
+		.rail {
+			position: static;
+			height: auto;
+			overflow: visible;
+			border-right: 0;
+			border-bottom: 1px solid var(--rule);
+		}
+
+		.brand {
+			height: 56px;
+			padding: 0 16px;
+		}
+
+		.rail-nav {
+			padding: 12px 16px;
+		}
+
+		/* Small screens drop the overview link and the label: the switcher lists All applications. */
+		.rail-nav:not(:has(.scope)),
+		.domain,
+		.scope-label,
+		.crumbs {
 			display: none;
+		}
+
+		.scope {
+			padding-top: 0;
+			border-top: 0;
+		}
+
+		.sections {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 4px;
+		}
+
+		.sub {
+			margin-left: 0;
+		}
+
+		main {
+			padding: 16px;
 		}
 	}
 </style>

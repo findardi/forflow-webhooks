@@ -1,5 +1,4 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { createApplication } from '#lib/server/actions.ts';
 import {
 	api,
 	ApiError,
@@ -49,7 +48,6 @@ const messages: Record<number, string> = {
 };
 
 export const actions = {
-	create: createApplication,
 	add: async ({ request, fetch, params }) => {
 		const url = String((await request.formData()).get('url') ?? '').trim();
 		if (!url) return fail(400, { url, message: messages[400] });

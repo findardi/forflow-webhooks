@@ -108,7 +108,7 @@ Graphite and warm grays, with a single green key and an orange error signal.
 - **Error Rust** (`error`) text with an **Error Dot** (`error-dot`) 8px circle before it; also the invalid-field border.
 
 ### Named Rules
-**The One Key Rule.** Green appears on exactly one control per screen, the primary action. List "Create" holds the key on the index screen, where it is the only action, and becomes a graphite ghost button once an application is open and "Add endpoint" takes the key. Nothing else is green.
+**The One Key Rule.** Green appears on exactly one control per screen, the primary action. "Create" holds the key on the Applications overview; "Add endpoint" and "Send message…" hold it on their sections. Nothing else is green.
 
 ## Typography
 
@@ -130,9 +130,9 @@ Graphite and warm grays, with a single green key and an orange error signal.
 
 ## Layout
 
-64px top bar (40px side padding), main padded 28px 40px 40px. Applications use a two-column split: list `minmax(280px, 380px)` and detail `minmax(0, 1fr)`, 24px gap, max 1600px centered. Panels pad 22px (list) and 28px (detail) horizontally. Fields and their button sit in one row with a 10px gap.
+App shell: a 248px white domain rail (sticky, full height, 1px Warm Rule right) beside the content column. The rail's 64px wordmark row lines up with the content's 64px breadcrumb bar, so one rule runs across the top. Content padded 28px 40px 40px, max 1240px, centered in the space beside the rail; the breadcrumb aligns to the same left edge. Panels pad 28px horizontally. Fields and their button sit in one row with a 10px gap.
 
-Under 800px: single column, 16px padding. When an application is selected the detail replaces the list and shows a back link; field rows stack vertically.
+Under 800px: the rail stacks on top (56px wordmark row, then the switcher and a wrapping row of sections), the breadcrumb hides, content pads 16px, and field rows stack vertically.
 
 ## Elevation & Depth
 
@@ -151,6 +151,12 @@ Modest rounding: 10px on panels, 6px on controls. Borders are always 1px. Error 
 - **Danger:** Error Rust fill, white text, darkens to `#872f0c` on hover. Only at the last step of a delete, never as a resting control. Disabled shows `not-allowed`.
 - **States:** press nudges down 1px (80ms); disabled drops to 0.6 opacity with a progress cursor. Transitions are off under reduced motion.
 
+### Icon buttons and tooltips
+- **Icon button** (`.icon-btn`): authored 1.5px-stroke SVG, 18px. Quiet: 32px square, Graphite 2, Matte Ground and Graphite on hover or while its panel is open. Ghost (`.ghost`): 42px square with the 1px graphite stroke, beside 42px fields and in headers. Always an `aria-label`.
+- **Tooltip** (`data-tip`): Graphite fill, white 500 13px text, 6px radius, 6px above the control; fades in on hover and keyboard focus (120ms). `.tip-end` right-aligns it at a row's right edge.
+- **Copy feedback:** the copy icon turns to a check and the tooltip reads "Copied" for 1.5s; a visually hidden live region announces it.
+- **Icons in use:** copy, check, trash (delete), circular arrow (rotate secret), eye (view attempts). Commit and cancel steps (Danger Delete, Cancel, Done) stay text.
+
 ### Inputs / Fields
 - **Style:** 42px, 1px Field Stroke, white, 6px radius. Hover strokes Graphite 3; invalid strokes Error Rust.
 - **Focus:** 2px graphite outline, 2px offset (global focus-visible).
@@ -164,20 +170,21 @@ Modest rounding: 10px on panels, 6px on controls. Borders are always 1px. Error 
 - Selected list row: Matte Ground fill, name in 600. No side bar.
 
 ### Navigation
-- Top bar: wordmark left, text links in Graphite 2; current page Graphite 600. 1px rule below.
-
-### Section tabs
-- Inside the application panel, under the header: text links in Graphite 2, current tab Graphite 600, 48px tall, 1px rule below. Same voice as the top bar; no underline bar. The tab lives in the URL (`?tab=messages`).
+- **Domain rail:** "Applications" (with count) opens the overview. With an application open, a Soft Rule and an "Application" Label introduce the switcher, then the sections: Endpoints (with count) and Messages; on a delivery, an indented "Delivery" item with the mono short ID sits under Messages, which stays Graphite. Items are 36px, 6px radius, Graphite 2; hover Sunk Panel; current Matte Ground fill and Graphite 600. No side bar.
+- **Switcher:** a native disclosure drawn as a 42px field with the application name in 600 and a 1.5px-stroke chevron that turns on open. It opens in place to a 1px-ruled list of applications (name, mono short ID) and "All applications". It closes after every navigation.
+- **Breadcrumb:** Applications / application / section / Delivery short ID. Links in Graphite 2, separators in Grille Dot, current item Graphite 600.
+- **Sections** live in the URL (`?tab=messages`, `&endpoint=` for the filter). A delivery opened from a filtered list carries `?endpoint=`, so the rail, breadcrumb, and "Back to messages" return to the same filter.
+- **Overview:** `/applications` is a panel with the "Applications" headline, the "New application" field with the key "Create", and a table of Name (600 link), ID, Created (UTC).
 
 ### Composer
 - **Send message:** the Messages tab opens on what was delivered. A green "Send message…" key in the toolbar opens a Sunk Panel strip with a mono JSON textarea prefilled with a sample, the key "Send message", a ghost Cancel, and a "Ctrl + Enter sends" hint. Escape cancels. On success the strip closes, focus returns to the trigger, and the toolbar says "Sent" with the short ID.
 - **Payload rows:** one-line mono summary truncated with an ellipsis; a native disclosure expands the pretty-printed JSON in a 1px-ruled block.
 - **Delivery status:** a word, capitalized, never a coloured pill. Pending and Processing Graphite 2, Succeeded Graphite, Canceled Graphite 3, Failed Error Rust with the orange dot. Under 800px it moves under the payload line. No delivery shows a Graphite 3 dash. Styles are global (`.status` in `app.css`).
-- **View attempts:** the last column of a delivery row holds an eye icon button (authored 1.5px-stroke SVG, 18px in a 32px square, Graphite 2, Matte Ground and Graphite on hover) linking to the delivery page. It keeps its column under 800px. Rows without a delivery leave it empty.
+- **View attempts:** the last column of a delivery row holds a quiet eye icon button (tooltip "View attempts") linking to the delivery page. It keeps its column under 800px. Rows without a delivery leave it empty.
 - **All endpoints view:** one row per delivery with an Endpoint column (mono, ellipsis); under 800px the URL joins the status under the payload line.
 
 ### Delivery page
-- `/applications/{id}/deliveries/{deliveryId}`, inside the application split. Header: "Delivery" headline, mono full ID and created date; a ghost "Back to messages" on the right (above the title under 800px).
+- `/applications/{id}/deliveries/{deliveryId}`, inside the app shell. Header: "Delivery" headline, mono full ID and created date; a ghost "Back to messages" on the right (above the title under 800px).
 - **Facts strip:** Labels over values in one wrapping row: Status, Endpoint (mono, takes the spare width), Attempts, then a status-dependent cell: "Next attempt (UTC)" for a pending delivery already tried, "Queued, not sent yet", "Sending now", or "Settled (UTC)" once final.
 - **Payload:** Label with the mono short message ID, then the same one-line disclosure as message rows; the open JSON sits on Sunk Panel.
 - **Attempts table:** newest first, columns #, Result, Time (UTC) with seconds. Result is "HTTP 200" in Graphite, or a failure in Error Rust with the orange dot (`.fail`): "HTTP 500", "Timed out", "DNS lookup failed", "Connection refused", "Invalid request", "Network error". No attempts shows the grille with a status-specific sentence.
@@ -186,12 +193,12 @@ Modest rounding: 10px on panels, 6px on controls. Borders are always 1px. Error 
 - Radial dots (1.6px, Grille Dot) on an 8px pitch. Used only as the empty-state and error-page mark, decorative (`aria-hidden`).
 
 ### Signing secret
-- **Reveal:** after "Add endpoint", a Sunk Panel strip under the add form; after a rotation, the same block inside that endpoint's row expansion. It shows a Label ("Endpoint added" or "Secret rotated"), the endpoint URL in mono (strip only; the row already shows it), and the `whsec_` secret in a read-only mono field, focused and selected, with a ghost "Copy secret" beside it. A note says it is shown once (and, after a rotation, that the previous secret keeps signing for 24 hours). A quiet "Done" text button dismisses it and returns focus to the trigger. Escape does not dismiss it, and a reload does not bring it back.
-- **Rotate:** a quiet "Rotate secret" text button sits before "Delete" in the endpoint row (stacked under 800px). It expands that row in place: the row and a full-width cell under it turn Sunk Panel with no rule between them, holding a Label, the 24-hour overlap in plain words, a ghost "Rotate secret" commit, and a quiet Cancel. Escape cancels. No green: "Add endpoint" keeps the key.
+- **Reveal:** after "Add endpoint", a Sunk Panel strip under the add form; after a rotation, the same block inside that endpoint's row expansion. It shows a Label ("Endpoint added" or "Secret rotated"), the endpoint URL in mono (strip only; the row already shows it), and the `whsec_` secret in a read-only mono field, focused and selected, with a ghost copy icon (tooltip "Copy secret") beside it. A note says it is shown once (and, after a rotation, that the previous secret keeps signing for 24 hours). A quiet "Done" text button dismisses it and returns focus to the trigger. Escape does not dismiss it, and a reload does not bring it back.
+- **Rotate:** a quiet rotate icon button (tooltip "Rotate secret") sits before the delete icon in the endpoint row, inline at every width. It expands that row in place: the row and a full-width cell under it turn Sunk Panel with no rule between them, holding a Label, the 24-hour overlap in plain words, a ghost "Rotate secret" commit, and a quiet Cancel. Escape cancels. No green: "Add endpoint" keeps the key.
 
 ### Destructive actions
-- **Endpoint row:** a quiet "Delete" text button arms the row (Matte Ground fill). Confirm (Danger) appears to its left and Cancel takes the trigger's spot, so a double click cancels. Escape cancels.
-- **Application:** a ghost "Delete…" sits beside "Copy ID" in the header. It opens a Sunk Panel strip under the header that names what goes with it (endpoint count) and asks for the exact name before the Danger button enables. The server checks the name too.
+- **Endpoint row:** a quiet trash icon button (tooltip "Delete") arms the row (Matte Ground fill). Above 800px the action cell reserves the armed pair's width so columns never shift. Confirm (Danger) appears to its left and Cancel takes the trigger's spot, so a double click cancels. Escape cancels.
+- **Application:** a ghost trash icon (tooltip "Delete application…") sits beside the ghost copy-ID icon in the header. It opens a Sunk Panel strip under the header that names what goes with it (endpoint count) and asks for the exact name before the Danger button enables. The server checks the name too.
 
 ## Do's and Don'ts
 
