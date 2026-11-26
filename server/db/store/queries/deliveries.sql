@@ -33,7 +33,7 @@ where d.id = (
             and x.status = 'processing') < sqlc.arg(max_per_endpoint)::int
     order by p.next_attempt_at
     limit 1
-    for update skip locked
+    for update of p skip locked
 )
 and m.id = d.message_id
 and e.id = d.endpoint_id
@@ -50,13 +50,15 @@ update deliveries
 set status = 'failed', attempt_count = attempt_count + 1, updated_at = now()
 where id = $1 and status = 'processing';
 
--- name: RetryAttempt :execrows
-update deliveries
-set status = 'pending',
-    attempt_count = attempt_count + 1,
-    next_attempt_at = $2,
+-- name: RetryAttempt :one
+update deliveries d
+set status = case when e.deleted_at is null then 'pending' else 'canceled' end,
+    attempt_count = d.attempt_count + 1,
+    next_attempt_at = sqlc.arg(next_attempt_at),
     updated_at = now()
-where id = $1 and status = 'processing';
+from endpoints e
+where d.id = sqlc.arg(id) and d.status = 'processing' and e.id = d.endpoint_id
+returning d.status;
 
 -- name: GetDeliveryByApplication :one
 select d.id, d.message_id, d.endpoint_id, d.status, d.attempt_count, d.next_attempt_at,
@@ -68,5 +70,8 @@ where d.id = sqlc.arg(id)
 and m.application_id = sqlc.arg(application_id);
 
 -- name: ResetProcessing :execrows
-update deliveries set status = 'pending', updated_at = now()
-where status = 'processing';
+update deliveries d
+set status = case when e.deleted_at is null then 'pending' else 'canceled' end,
+    updated_at = now()
+from endpoints e
+where d.status = 'processing' and e.id = d.endpoint_id;

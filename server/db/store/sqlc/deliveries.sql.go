@@ -68,7 +68,7 @@ where d.id = (
             and x.status = 'processing') < $1::int
     order by p.next_attempt_at
     limit 1
-    for update skip locked
+    for update of p skip locked
 )
 and m.id = d.message_id
 and e.id = d.endpoint_id
@@ -176,8 +176,11 @@ func (q *Queries) MarkSuccess(ctx context.Context, id pgtype.UUID) (int64, error
 }
 
 const resetProcessing = `-- name: ResetProcessing :execrows
-update deliveries set status = 'pending', updated_at = now()
-where status = 'processing'
+update deliveries d
+set status = case when e.deleted_at is null then 'pending' else 'canceled' end,
+    updated_at = now()
+from endpoints e
+where d.status = 'processing' and e.id = d.endpoint_id
 `
 
 func (q *Queries) ResetProcessing(ctx context.Context) (int64, error) {
@@ -188,24 +191,25 @@ func (q *Queries) ResetProcessing(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-const retryAttempt = `-- name: RetryAttempt :execrows
-update deliveries
-set status = 'pending',
-    attempt_count = attempt_count + 1,
-    next_attempt_at = $2,
+const retryAttempt = `-- name: RetryAttempt :one
+update deliveries d
+set status = case when e.deleted_at is null then 'pending' else 'canceled' end,
+    attempt_count = d.attempt_count + 1,
+    next_attempt_at = $1,
     updated_at = now()
-where id = $1 and status = 'processing'
+from endpoints e
+where d.id = $2 and d.status = 'processing' and e.id = d.endpoint_id
+returning d.status
 `
 
 type RetryAttemptParams struct {
-	ID            pgtype.UUID        `json:"id"`
 	NextAttemptAt pgtype.Timestamptz `json:"next_attempt_at"`
+	ID            pgtype.UUID        `json:"id"`
 }
 
-func (q *Queries) RetryAttempt(ctx context.Context, arg RetryAttemptParams) (int64, error) {
-	result, err := q.db.Exec(ctx, retryAttempt, arg.ID, arg.NextAttemptAt)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) RetryAttempt(ctx context.Context, arg RetryAttemptParams) (string, error) {
+	row := q.db.QueryRow(ctx, retryAttempt, arg.NextAttemptAt, arg.ID)
+	var status string
+	err := row.Scan(&status)
+	return status, err
 }

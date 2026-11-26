@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -12,6 +13,7 @@ type Config struct {
 	HTTPAddr    string
 	DatabaseURL string
 	Development string
+	SecretKey   []byte
 }
 
 func Load() (Config, error) {
@@ -23,6 +25,12 @@ func Load() (Config, error) {
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("config: DATABASE_URL is required")
 	}
+
+	key, err := base64.StdEncoding.DecodeString(os.Getenv("SECRET_ENCRYPTION_KEY"))
+	if err != nil || len(key) != 32 {
+		return Config{}, errors.New("config: SECRET_ENCRYPTION_KEY must be 32 bytes, base64 encoded")
+	}
+	cfg.SecretKey = key
 
 	return cfg, nil
 }

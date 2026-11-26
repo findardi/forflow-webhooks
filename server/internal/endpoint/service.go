@@ -2,12 +2,16 @@ package endpoint
 
 import (
 	"context"
+	"crypto/cipher"
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
+	"strings"
 
 	"github.com/findardi/forflow-webhooks/server/db/store/sqlc"
 	"github.com/findardi/forflow-webhooks/server/internal/helper"
+	"github.com/findardi/forflow-webhooks/server/internal/netguard"
 	"github.com/findardi/forflow-webhooks/server/internal/signing"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -24,18 +28,22 @@ var (
 )
 
 type Service struct {
-	q    *sqlc.Queries
-	pool *pgxpool.Pool
+	q      *sqlc.Queries
+	pool   *pgxpool.Pool
+	cipher cipher.AEAD
+	dev    bool
 }
 
-func NewService(pool *pgxpool.Pool) *Service {
+func NewService(pool *pgxpool.Pool, aead cipher.AEAD, dev bool) *Service {
 	return &Service{
-		q:    sqlc.New(pool),
-		pool: pool,
+		q:      sqlc.New(pool),
+		pool:   pool,
+		cipher: aead,
+		dev:    dev,
 	}
 }
 
-func validateURL(raw string) error {
+func validateURL(raw string, dev bool) error {
 	u, err := url.ParseRequestURI(raw)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidURL, err)
@@ -45,15 +53,33 @@ func validateURL(raw string) error {
 		return fmt.Errorf("%w: scheme must be http or https", ErrInvalidURL)
 	}
 
-	if u.Hostname() == "" {
+	host := u.Hostname()
+	if host == "" {
 		return fmt.Errorf("%w: missing host", ErrInvalidURL)
+	}
+
+	if dev {
+		return nil
+	}
+
+	if u.Scheme != "https" {
+		return fmt.Errorf("%w: scheme must be https", ErrInvalidURL)
+	}
+
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return fmt.Errorf("%w: host not allowed", ErrInvalidURL)
+	}
+
+	if ip, err := netip.ParseAddr(host); err == nil && netguard.Blocked(ip) {
+		return fmt.Errorf("%w: host not allowed", ErrInvalidURL)
 	}
 
 	return nil
 }
 
 func (s *Service) Create(ctx context.Context, request CreateRequest) (CreateResponse, error) {
-	if err := validateURL(request.URL); err != nil {
+	if err := validateURL(request.URL, s.dev); err != nil {
 		return CreateResponse{}, err
 	}
 
@@ -67,7 +93,7 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (CreateResp
 	result, err := s.q.CreateEndpoint(ctx, sqlc.CreateEndpointParams{
 		ApplicationID: appID,
 		Url:           request.URL,
-		Secret:        secret,
+		Secret:        s.cipher.Seal(nil, nil, secret, nil),
 	})
 
 	if err != nil {
@@ -158,7 +184,7 @@ func (s *Service) RotateSecret(ctx context.Context, applicationID, endpointID st
 	secret := signing.GenerateSecret()
 
 	rows, err := s.q.RotateSecret(ctx, sqlc.RotateSecretParams{
-		Secret:        secret,
+		Secret:        s.cipher.Seal(nil, nil, secret, nil),
 		ID:            eID,
 		ApplicationID: appID,
 	})

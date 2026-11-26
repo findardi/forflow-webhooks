@@ -3,6 +3,7 @@ package worker
 import (
 	"bytes"
 	"context"
+	"crypto/cipher"
 	"errors"
 	"fmt"
 	"io"
@@ -30,20 +31,26 @@ var retrySchedule = []time.Duration{
 	10 * time.Hour,
 }
 
-const maxDrainBytes = 64 << 10
+const (
+	maxDrainBytes     = 64 << 10
+	recordTimeout     = 10 * time.Second
+	recordBackoffBase = time.Second
+	recordBackoffMax  = 30 * time.Second
+)
 
 type Service struct {
 	q          *sqlc.Queries
 	httpClient *http.Client
 	Log        *slog.Logger
 	Pool       *pgxpool.Pool
+	cipher     cipher.AEAD
 	now        func() time.Time
 	jitter     func(time.Duration) time.Duration
 }
 
-func NewService(pool *pgxpool.Pool, log *slog.Logger, development string) *Service {
+func NewService(pool *pgxpool.Pool, log *slog.Logger, aead cipher.AEAD, dev bool) *Service {
 	var transport http.RoundTripper = netguard.NewTransport()
-	if development == "dev" {
+	if dev {
 		transport = http.DefaultTransport
 	}
 
@@ -56,6 +63,7 @@ func NewService(pool *pgxpool.Pool, log *slog.Logger, development string) *Servi
 			Transport:     transport,
 		},
 		Log:    log,
+		cipher: aead,
 		now:    time.Now,
 		jitter: tenPercentJitter,
 	}
@@ -116,10 +124,19 @@ func errorKind(err error) string {
 func (s *Service) Send(ctx context.Context, job sqlc.GetClaimRow) sendResult {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, job.Url, bytes.NewReader(job.Payload))
 	if err != nil {
-		s.Log.Warn("build request", "delivery_id", job.DeliveryID.String())
+		s.Log.Warn("build request", "delivery_id", job.DeliveryID.String(), "error", err)
 		return sendResult{
 			outcome:   outcomeDiscarded,
 			errorKind: "invalid_request",
+		}
+	}
+
+	secrets, err := s.openSecrets(job)
+	if err != nil {
+		s.Log.Error("open endpoint secret", "delivery_id", job.DeliveryID.String(), "error", err)
+		return sendResult{
+			outcome:   outcomeEndpointFailed,
+			errorKind: "secret_decrypt",
 		}
 	}
 
@@ -129,15 +146,11 @@ func (s *Service) Send(ctx context.Context, job sqlc.GetClaimRow) sendResult {
 	req.Header.Set("webhook-id", job.MessageID.String())
 	req.Header.Set("webhook-timestamp", signing.FormatTimestamp(ts))
 
-	secrets := [][]byte{job.Secret}
-	if job.PreviousSecret != nil {
-		secrets = append(secrets, job.PreviousSecret)
-	}
 	req.Header.Set("webhook-signature", signing.SignAll(secrets, job.MessageID.String(), ts, job.Payload))
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
 		kind := errorKind(err)
-		s.Log.Warn("send request", "delivery_id", job.DeliveryID.String(), "error_kind", kind)
+		s.Log.Warn("send request", "delivery_id", job.DeliveryID.String(), "error_kind", kind, "error", err)
 		return sendResult{
 			outcome:   outcomeEndpointFailed,
 			errorKind: kind,
@@ -162,6 +175,24 @@ func (s *Service) Send(ctx context.Context, job sqlc.GetClaimRow) sendResult {
 	return result
 }
 
+func (s *Service) openSecrets(job sqlc.GetClaimRow) ([][]byte, error) {
+	sealed := [][]byte{job.Secret}
+	if job.PreviousSecret != nil {
+		sealed = append(sealed, job.PreviousSecret)
+	}
+
+	secrets := make([][]byte, len(sealed))
+	for i, c := range sealed {
+		raw, err := s.cipher.Open(nil, nil, c, nil)
+		if err != nil {
+			return nil, err
+		}
+		secrets[i] = raw
+	}
+
+	return secrets, nil
+}
+
 func nextRetry(attemptsBefore int32) (wait time.Duration, ok bool) {
 	if attemptsBefore < 0 || int(attemptsBefore) >= len(retrySchedule) {
 		return 0, false
@@ -170,19 +201,46 @@ func nextRetry(attemptsBefore int32) (wait time.Duration, ok bool) {
 	return retrySchedule[attemptsBefore], true
 }
 
-func (s *Service) Record(ctx context.Context, job sqlc.GetClaimRow, res sendResult) {
-	var code pgtype.Int4
-	if res.responseStatus != nil {
-		code = pgtype.Int4{
-			Int32: *res.responseStatus,
-			Valid: true,
-		}
+func (s *Service) Record(ctx, shutdown context.Context, job sqlc.GetClaimRow, res sendResult) {
+	attrs := []any{
+		"delivery_id", job.DeliveryID.String(),
+		"attempt", job.AttemptCount + 1,
+		"error_kind", res.errorKind,
 	}
+
+	if res.responseStatus != nil {
+		attrs = append(attrs, "response_status", *res.responseStatus)
+	}
+
+	backoff := recordBackoffBase
+	for {
+		status, recorded, err := s.record(ctx, job, res)
+		switch {
+		case err == nil && !recorded:
+			s.Log.Warn("lease lost before recording outcome", attrs...)
+			return
+		case err == nil:
+			s.Log.Info("delivery attempt recorded", append(attrs, "outcome", status)...)
+			return
+		}
+
+		s.Log.Error("record delivery outcome", append(attrs, "error", err, "retry_in", backoff)...)
+		select {
+		case <-shutdown.Done():
+			return
+		case <-time.After(backoff):
+		}
+		backoff = min(backoff*2, recordBackoffMax)
+	}
+}
+
+func (s *Service) record(ctx context.Context, job sqlc.GetClaimRow, res sendResult) (string, bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, recordTimeout)
+	defer cancel()
 
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
-		s.Log.Error("begin record", "delivery_id", job.DeliveryID.String(), "error", err)
-		return
+		return "", false, fmt.Errorf("begin record: %w", err)
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
 	q := s.q.WithTx(tx)
@@ -201,59 +259,50 @@ func (s *Service) Record(ctx context.Context, job sqlc.GetClaimRow, res sendResu
 		rows, err = q.MarkFailed(ctx, job.DeliveryID)
 	case outcomeEndpointFailed:
 		if wait, ok := nextRetry(job.AttemptCount); ok {
-			status = "retry"
 			next := s.now().Add(s.jitter(wait)).UTC()
-			rows, err = q.RetryAttempt(ctx, sqlc.RetryAttemptParams{
+			status, err = q.RetryAttempt(ctx, sqlc.RetryAttemptParams{
 				ID:            job.DeliveryID,
 				NextAttemptAt: pgtype.Timestamptz{Time: next, Valid: true},
 			})
+			rows = 1
+			if errors.Is(err, pgx.ErrNoRows) {
+				rows, err = 0, nil
+			}
 		} else {
 			status = "failed"
 			rows, err = q.MarkFailed(ctx, job.DeliveryID)
 		}
 	}
 
-	if err == nil && rows > 0 {
-		var kind pgtype.Text
-		if res.errorKind != "" {
-			kind = pgtype.Text{
-				String: res.errorKind,
-				Valid:  true,
-			}
-		}
-
-		if err = q.CreateAttempt(ctx, sqlc.CreateAttemptParams{
-			DeliveryID:     job.DeliveryID,
-			ResponseStatus: code,
-			ErrorKind:      kind,
-		}); err != nil {
-			err = fmt.Errorf("insert attempt: %w", err)
-		}
+	if err != nil {
+		return "", false, fmt.Errorf("update delivery: %w", err)
 	}
 
-	if err == nil && rows > 0 {
-		if err = tx.Commit(ctx); err != nil {
-			err = fmt.Errorf("commit record: %w", err)
-		}
+	if rows == 0 {
+		return "", false, nil
 	}
 
-	attrs := []any{
-		"delivery_id", job.DeliveryID.String(),
-		"attempt", job.AttemptCount + 1,
-		"outcome", status,
-		"error_kind", res.errorKind,
-	}
-
+	var code pgtype.Int4
 	if res.responseStatus != nil {
-		attrs = append(attrs, "response_status", *res.responseStatus)
+		code = pgtype.Int4{Int32: *res.responseStatus, Valid: true}
 	}
 
-	switch {
-	case err != nil:
-		s.Log.Error("record delivery outcome", append(attrs, "error", err)...)
-	case rows == 0:
-		s.Log.Warn("lease lost before recording outcome", attrs...)
-	default:
-		s.Log.Info("delivery attempt recorded", attrs...)
+	var kind pgtype.Text
+	if res.errorKind != "" {
+		kind = pgtype.Text{String: res.errorKind, Valid: true}
 	}
+
+	if err := q.CreateAttempt(ctx, sqlc.CreateAttemptParams{
+		DeliveryID:     job.DeliveryID,
+		ResponseStatus: code,
+		ErrorKind:      kind,
+	}); err != nil {
+		return "", false, fmt.Errorf("insert attempt: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return "", false, fmt.Errorf("commit record: %w", err)
+	}
+
+	return status, true, nil
 }

@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/cipher"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,6 +16,7 @@ import (
 	"github.com/findardi/forflow-webhooks/server/internal/delivery"
 	"github.com/findardi/forflow-webhooks/server/internal/endpoint"
 	"github.com/findardi/forflow-webhooks/server/internal/message"
+	"github.com/findardi/forflow-webhooks/server/internal/signing"
 	"github.com/findardi/forflow-webhooks/server/internal/worker"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -22,6 +24,11 @@ import (
 const ShutdownTimeout = 10 * time.Second
 
 func RunAPI(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	aead, err := signing.NewSecretCipher(cfg.SecretKey)
+	if err != nil {
+		return fmt.Errorf("secret cipher: %w", err)
+	}
+
 	pool, err := db.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -39,7 +46,7 @@ func RunAPI(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           NewRouter(pool),
+		Handler:           NewRouter(pool, aead, cfg.Development == "dev"),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -67,6 +74,11 @@ func RunAPI(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 }
 
 func RunWorker(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	aead, err := signing.NewSecretCipher(cfg.SecretKey)
+	if err != nil {
+		return fmt.Errorf("secret cipher: %w", err)
+	}
+
 	pool, err := db.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -76,14 +88,14 @@ func RunWorker(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	defer pool.Close()
 
 	log.Info("worker started")
-	return worker.NewWorker(pool, log, cfg.Development).Run(ctx)
+	return worker.NewWorker(pool, log, aead, cfg.Development == "dev").Run(ctx)
 }
 
-func NewRouter(pool *pgxpool.Pool) http.Handler {
+func NewRouter(pool *pgxpool.Pool, aead cipher.AEAD, dev bool) http.Handler {
 	mux := http.NewServeMux()
 
 	registerApplicationRoutes(mux, pool)
-	registerEndpointRoutes(mux, pool)
+	registerEndpointRoutes(mux, pool, aead, dev)
 	registerMessageRoutes(mux, pool)
 	registerDeliveryRoutes(mux, pool)
 
@@ -98,8 +110,8 @@ func registerApplicationRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {
 	mux.HandleFunc("DELETE /applications/{appID}", h.Delete)
 }
 
-func registerEndpointRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {
-	h := endpoint.NewHandler(pool)
+func registerEndpointRoutes(mux *http.ServeMux, pool *pgxpool.Pool, aead cipher.AEAD, dev bool) {
+	h := endpoint.NewHandler(pool, aead, dev)
 
 	mux.HandleFunc("POST /applications/{appID}/endpoints", h.Create)
 	mux.HandleFunc("GET /applications/{appID}/endpoints", h.List)
