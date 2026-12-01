@@ -43,12 +43,12 @@ returning d.id as delivery_id, m.id as message_id, e.url, m.payload, d.attempt_c
 -- name: MarkSuccess :execrows
 update deliveries
 set status = 'succeeded', attempt_count = attempt_count + 1, updated_at = now()
-where id = $1 and status = 'processing';
+where id = sqlc.arg(id) and status = 'processing' and attempt_count = sqlc.arg(attempt_count);
 
 -- name: MarkFailed :execrows
 update deliveries
 set status = 'failed', attempt_count = attempt_count + 1, updated_at = now()
-where id = $1 and status = 'processing';
+where id = sqlc.arg(id) and status = 'processing' and attempt_count = sqlc.arg(attempt_count);
 
 -- name: RetryAttempt :one
 update deliveries d
@@ -57,7 +57,8 @@ set status = case when e.deleted_at is null then 'pending' else 'canceled' end,
     next_attempt_at = sqlc.arg(next_attempt_at),
     updated_at = now()
 from endpoints e
-where d.id = sqlc.arg(id) and d.status = 'processing' and e.id = d.endpoint_id
+where d.id = sqlc.arg(id) and d.status = 'processing'
+and d.attempt_count = sqlc.arg(attempt_count) and e.id = d.endpoint_id
 returning d.status;
 
 -- name: GetDeliveryByApplication :one

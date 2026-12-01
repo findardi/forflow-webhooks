@@ -253,16 +253,17 @@ func (s *Service) record(ctx context.Context, job sqlc.GetClaimRow, res sendResu
 	switch res.outcome {
 	case outcomeSent:
 		status = "succeeded"
-		rows, err = q.MarkSuccess(ctx, job.DeliveryID)
+		rows, err = q.MarkSuccess(ctx, sqlc.MarkSuccessParams{ID: job.DeliveryID, AttemptCount: job.AttemptCount})
 	case outcomeDiscarded:
 		status = "failed"
-		rows, err = q.MarkFailed(ctx, job.DeliveryID)
+		rows, err = q.MarkFailed(ctx, sqlc.MarkFailedParams{ID: job.DeliveryID, AttemptCount: job.AttemptCount})
 	case outcomeEndpointFailed:
 		if wait, ok := nextRetry(job.AttemptCount); ok {
 			next := s.now().Add(s.jitter(wait)).UTC()
 			status, err = q.RetryAttempt(ctx, sqlc.RetryAttemptParams{
 				ID:            job.DeliveryID,
 				NextAttemptAt: pgtype.Timestamptz{Time: next, Valid: true},
+				AttemptCount:  job.AttemptCount,
 			})
 			rows = 1
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -270,7 +271,7 @@ func (s *Service) record(ctx context.Context, job sqlc.GetClaimRow, res sendResu
 			}
 		} else {
 			status = "failed"
-			rows, err = q.MarkFailed(ctx, job.DeliveryID)
+			rows, err = q.MarkFailed(ctx, sqlc.MarkFailedParams{ID: job.DeliveryID, AttemptCount: job.AttemptCount})
 		}
 	}
 
