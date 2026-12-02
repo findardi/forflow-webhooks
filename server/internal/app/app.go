@@ -15,6 +15,7 @@ import (
 	"github.com/findardi/forflow-webhooks/server/internal/config"
 	"github.com/findardi/forflow-webhooks/server/internal/delivery"
 	"github.com/findardi/forflow-webhooks/server/internal/endpoint"
+	"github.com/findardi/forflow-webhooks/server/internal/environment"
 	"github.com/findardi/forflow-webhooks/server/internal/message"
 	"github.com/findardi/forflow-webhooks/server/internal/signing"
 	"github.com/findardi/forflow-webhooks/server/internal/worker"
@@ -94,6 +95,7 @@ func RunWorker(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 func NewRouter(pool *pgxpool.Pool, aead cipher.AEAD, dev bool) http.Handler {
 	mux := http.NewServeMux()
 
+	registerEnvironmentRoutes(mux, pool)
 	registerApplicationRoutes(mux, pool)
 	registerEndpointRoutes(mux, pool, aead, dev)
 	registerMessageRoutes(mux, pool)
@@ -102,11 +104,19 @@ func NewRouter(pool *pgxpool.Pool, aead cipher.AEAD, dev bool) http.Handler {
 	return mux
 }
 
+func registerEnvironmentRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {
+	h := environment.NewHandler(pool)
+
+	mux.HandleFunc("POST /environments", h.CreateEnvironment)
+	mux.HandleFunc("GET /environments", h.List)
+	mux.HandleFunc("GET /environments/{envID}", h.GetEnvironment)
+}
+
 func registerApplicationRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {
 	h := application.NewHandler(pool)
 
-	mux.HandleFunc("POST /applications", h.Create)
-	mux.HandleFunc("GET /applications", h.List)
+	mux.HandleFunc("POST /environments/{envID}/applications", h.Create)
+	mux.HandleFunc("GET /environments/{envID}/applications", h.List)
 	mux.HandleFunc("DELETE /applications/{appID}", h.Delete)
 }
 
