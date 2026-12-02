@@ -11,10 +11,11 @@ import (
 )
 
 type Application struct {
-	ID        pgtype.UUID        `json:"id"`
-	Name      string             `json:"name"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
+	ID            pgtype.UUID        `json:"id"`
+	Name          string             `json:"name"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	DeletedAt     pgtype.Timestamptz `json:"deleted_at"`
+	EnvironmentID pgtype.UUID        `json:"environment_id"`
 }
 
 type Attempt struct {
@@ -45,6 +46,13 @@ type Endpoint struct {
 	Secret                  []byte             `json:"secret"`
 	PreviousSecret          []byte             `json:"previous_secret"`
 	PreviousSecretExpiresAt pgtype.Timestamptz `json:"previous_secret_expires_at"`
+}
+
+type Environment struct {
+	ID        pgtype.UUID        `json:"id"`
+	Name      string             `json:"name"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	DeletedAt pgtype.Timestamptz `json:"deleted_at"`
 }
 
 type Message struct {

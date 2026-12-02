@@ -16,7 +16,7 @@ insert into applications
     (name)
 values
     ($1)
-returning id, name, created_at, deleted_at
+returning id, name, created_at, deleted_at, environment_id
 `
 
 func (q *Queries) CreateApplication(ctx context.Context, name string) (Application, error) {
@@ -27,6 +27,7 @@ func (q *Queries) CreateApplication(ctx context.Context, name string) (Applicati
 		&i.Name,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.EnvironmentID,
 	)
 	return i, err
 }
@@ -46,7 +47,7 @@ func (q *Queries) DeleteApplication(ctx context.Context, id pgtype.UUID) (int64,
 }
 
 const listApplications = `-- name: ListApplications :many
-select id, name, created_at, deleted_at from applications
+select id, name, created_at, deleted_at, environment_id from applications
 where deleted_at is null
 order by created_at asc
 `
@@ -65,6 +66,7 @@ func (q *Queries) ListApplications(ctx context.Context) ([]Application, error) {
 			&i.Name,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.EnvironmentID,
 		); err != nil {
 			return nil, err
 		}
