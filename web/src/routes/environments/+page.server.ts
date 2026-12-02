@@ -1,20 +1,20 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { api, ApiError, type Application } from '#lib/server/api.ts';
+import { api, ApiError, type Environment } from '#lib/server/api.ts';
 
 export const actions = {
 	create: async ({ request, fetch }) => {
 		const name = String((await request.formData()).get('name') ?? '').trim();
-		if (!name) return fail(400, { name, message: 'Give the application a name.' });
+		if (!name) return fail(400, { name, message: 'Give the environment a name.' });
 
-		let app: Application;
+		let env: Environment;
 		try {
-			app = await api<Application>(fetch, '/applications', { name });
+			env = await api<Environment>(fetch, '/environments', { name });
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 400) {
 				return fail(400, { name, message: 'Name is required, up to 100 characters.' });
 			}
 			throw e;
 		}
-		redirect(303, `/applications/${app.id}`);
+		redirect(303, `/environments/${env.id}/applications`);
 	}
 };

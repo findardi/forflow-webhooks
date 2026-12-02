@@ -9,7 +9,7 @@
 	const d = $derived(data.delivery);
 	const endpoint = $derived(page.url.searchParams.get('endpoint'));
 	const backHref = $derived(
-		`/applications/${data.application.id}?tab=messages${endpoint ? `&endpoint=${encodeURIComponent(endpoint)}` : ''}`
+		`/environments/${data.environment.id}/applications/${data.application.id}?tab=messages${endpoint ? `&endpoint=${encodeURIComponent(endpoint)}` : ''}`
 	);
 	const n = $derived(data.attempts.length);
 

@@ -1,22 +1,27 @@
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import type { Application, Environment } from '#lib/server/api.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
-	const app = $derived(data.applications.find((a) => a.id === page.params.id));
+	const env = $derived(page.data.environment as Environment | undefined);
+	const apps = $derived((page.data.applications ?? []) as Application[]);
+	const base = $derived(`/environments/${env?.id}/applications`);
+	const app = $derived(apps.find((a) => a.id === page.params.id));
 	const deliveryId = $derived(page.params.deliveryId);
 	const onMessages = $derived(!deliveryId && page.url.searchParams.get('tab') === 'messages');
 	const onEndpoints = $derived(!deliveryId && !onMessages);
 	const endpoint = $derived(page.url.searchParams.get('endpoint'));
 	const messagesHref = $derived(
-		`/applications/${app?.id}?tab=messages${endpoint ? `&endpoint=${encodeURIComponent(endpoint)}` : ''}`
+		`${base}/${app?.id}?tab=messages${endpoint ? `&endpoint=${encodeURIComponent(endpoint)}` : ''}`
 	);
 	const endpointCount = $derived(page.data.endpoints?.length);
 
+	let switchingEnv = $state(false);
 	let switching = $state(false);
-	afterNavigate(() => (switching = false));
+	afterNavigate(() => (switchingEnv = switching = false));
 </script>
 
 {#snippet chevron()}
@@ -36,12 +41,43 @@
 
 <div class="shell">
 	<aside class="rail">
-		<a class="brand" href="/applications">Forflow</a>
+		<a class="brand" href="/">Forflow</a>
 
 		<nav class="rail-nav" aria-label="Main">
-			<a class="item domain" href="/applications" aria-current={app ? undefined : 'page'}
-				>Applications <span class="count">{data.applications.length}</span></a
-			>
+			{#if env}
+				<div class="scope env-scope">
+					<p class="label scope-label" id="env-label">Environment</p>
+					<details class="switch" bind:open={switchingEnv}>
+						<summary aria-describedby="env-label">
+							<span class="switch-name">{env.name}</span>
+							{@render chevron()}
+						</summary>
+						<ul class="switch-list">
+							{#each data.environments as e (e.id)}
+								<li>
+									<a
+										class="item"
+										href="/environments/{e.id}/applications"
+										aria-current={e.id === env.id ? 'true' : undefined}
+									>
+										<span class="name">{e.name}</span>
+										<span class="mono short">{e.id.slice(0, 8)}</span>
+									</a>
+								</li>
+							{/each}
+							<li class="all"><a class="item" href="/environments">All environments</a></li>
+						</ul>
+					</details>
+
+					<a class="item domain" href={base} aria-current={app ? undefined : 'page'}
+						>Applications <span class="count">{apps.length}</span></a
+					>
+				</div>
+			{:else}
+				<a class="item domain" href="/environments" aria-current="page"
+					>Environments <span class="count">{data.environments.length}</span></a
+				>
+			{/if}
 
 			{#if app}
 				<div class="scope">
@@ -52,11 +88,11 @@
 							{@render chevron()}
 						</summary>
 						<ul class="switch-list">
-							{#each data.applications as a (a.id)}
+							{#each apps as a (a.id)}
 								<li>
 									<a
 										class="item"
-										href="/applications/{a.id}"
+										href="{base}/{a.id}"
 										aria-current={a.id === app.id ? 'true' : undefined}
 									>
 										<span class="name">{a.name}</span>
@@ -64,16 +100,13 @@
 									</a>
 								</li>
 							{/each}
-							<li class="all"><a class="item" href="/applications">All applications</a></li>
+							<li class="all"><a class="item" href={base}>All applications</a></li>
 						</ul>
 					</details>
 
 					<ul class="sections">
 						<li>
-							<a
-								class="item"
-								href="/applications/{app.id}"
-								aria-current={onEndpoints ? 'page' : undefined}
+							<a class="item" href="{base}/{app.id}" aria-current={onEndpoints ? 'page' : undefined}
 								>Endpoints
 								{#if endpointCount !== undefined}<span class="count">{endpointCount}</span>{/if}</a
 							>
@@ -102,26 +135,31 @@
 	<div class="main-col">
 		<nav class="crumbs" aria-label="Breadcrumb">
 			<ol>
-				{#if app}
-					<li><a href="/applications">Applications</a></li>
-					<li><a href="/applications/{app.id}">{app.name}</a></li>
-					{#if deliveryId}
-						<li><a href={messagesHref}>Messages</a></li>
-						<li aria-current="page">
-							Delivery <span class="mono">{deliveryId.slice(0, 8)}</span>
-						</li>
+				{#if env}
+					<li><a href="/environments">Environments</a></li>
+					{#if app}
+						<li><a href={base}>{env.name}</a></li>
+						<li><a href="{base}/{app.id}">{app.name}</a></li>
+						{#if deliveryId}
+							<li><a href={messagesHref}>Messages</a></li>
+							<li aria-current="page">
+								Delivery <span class="mono">{deliveryId.slice(0, 8)}</span>
+							</li>
+						{:else}
+							<li aria-current="page">{onMessages ? 'Messages' : 'Endpoints'}</li>
+						{/if}
 					{:else}
-						<li aria-current="page">{onMessages ? 'Messages' : 'Endpoints'}</li>
+						<li aria-current="page">{env.name}</li>
 					{/if}
 				{:else}
-					<li aria-current="page">Applications</li>
+					<li aria-current="page">Environments</li>
 				{/if}
 			</ol>
 		</nav>
 
 		<main>
 			<!-- Remount per application so page state (armed deletes, copy label) never leaks across. -->
-			{#key page.params.id}
+			{#key `${page.params.envId}/${page.params.id}`}
 				{@render children()}
 			{/key}
 		</main>
@@ -216,6 +254,15 @@
 		gap: 8px;
 		padding-top: 20px;
 		border-top: 1px solid var(--rule-soft);
+	}
+
+	.env-scope {
+		padding-top: 0;
+		border-top: 0;
+	}
+
+	.env-scope .domain {
+		margin-top: 8px;
 	}
 
 	.scope-label {
@@ -372,7 +419,7 @@
 			padding: 12px 16px;
 		}
 
-		/* Small screens drop the overview link and the label: the switcher lists All applications. */
+		/* Small screens drop the overview links and labels: each switcher lists its All link. */
 		.rail-nav:not(:has(.scope)),
 		.domain,
 		.scope-label,

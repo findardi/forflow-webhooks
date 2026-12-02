@@ -47,6 +47,7 @@ func (q *Queries) GetEnvironment(ctx context.Context, id pgtype.UUID) (Environme
 
 const getEnvironments = `-- name: GetEnvironments :many
 select id, name, created_at, deleted_at from environments where deleted_at is null
+order by created_at asc
 `
 
 func (q *Queries) GetEnvironments(ctx context.Context) ([]Environment, error) {

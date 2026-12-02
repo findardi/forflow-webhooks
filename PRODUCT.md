@@ -29,8 +29,10 @@ Undecided. Forflow is a learning project that targets the same job as hosted web
 
 API available today (Go, `server/internal/app/app.go`):
 
-- `POST /applications` with `{ name }`. Name is required, trimmed, max 100 characters. 400 on invalid name.
-- `GET /applications`. Lists all applications, oldest first.
+- `POST /environments` with `{ name }`. Name is required, trimmed, max 100 characters. 400 on invalid name.
+- `GET /environments`. Lists environments, oldest first. `GET /environments/{envID}`: one environment; 400 invalid ID, 404 not found.
+- `POST /environments/{envID}/applications` with `{ name }`. Same name rules. 400 invalid name or environment ID, 404 environment not found or deleted.
+- `GET /environments/{envID}/applications`. Lists the environment's applications, oldest first.
 - `POST /applications/{appID}/endpoints` with `{ url }`. Returns `{ secret, result }`: the `whsec_` signing secret, shown only in this response, and the endpoint. 400 invalid URL or app ID, 404 application not found, 409 endpoint URL already exists for that application.
 - `GET /applications/{appID}/endpoints`. Lists endpoints, oldest first. Never includes the secret.
 - `POST /applications/{appID}/endpoints/{endpointID}/secret/rotate`. Returns `{ secret }`, the new signing secret, shown only in this response. The previous secret keeps signing for 24 hours; rotating again inside that window ends it immediately. 400 invalid ID, 404 endpoint not found or deleted.
@@ -42,12 +44,12 @@ API available today (Go, `server/internal/app/app.go`):
 - `GET /applications/{appID}/deliveries/{deliveryID}/attempts`. One row per HTTP try, oldest first: `response_status` when the endpoint replied, otherwise `error_kind` (`dns`, `timeout`, `conn_refused`, `invalid_request`, `other`). Same 400/404 rules.
 - Both message lists also return `delivery_id`.
 - JSON responses use snake_case. Errors are plain text bodies.
-- Records: application `id` (UUIDv7), `name`, `created_at`, `deleted_at`. Endpoint `id`, `application_id`, `url`, `created_at`. Message `id`, `application_id`, `payload`, `created_at`.
+- Records: environment `id` (UUIDv7), `name`, `created_at`, `deleted_at`. Application `id` (UUIDv7), `environment_id`, `name`, `created_at`, `deleted_at`. Endpoint `id`, `application_id`, `url`, `created_at`. Message `id`, `application_id`, `payload`, `created_at`.
 
 Scope rules:
 
 - The dashboard covers only the APIs above. Do not design screens or fake data for event types or API keys until the API exists.
-- No auth for now. Login, environments, and the auto-created organization come later.
+- No auth for now. Login and the auto-created organization come later. Environments have no delete or rename yet.
 - No update endpoints exist yet. A separate worker process sends pending deliveries and retries failures on a schedule, up to 7 attempts.
 
 Stack: SvelteKit (Svelte 5 runes), TypeScript, Bun, Vite. Prettier: tabs, single quotes, no trailing commas, width 100.

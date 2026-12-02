@@ -1,5 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
+
+	const back = $derived(
+		page.params.envId && page.params.id
+			? { href: `/environments/${page.params.envId}/applications`, text: 'Back to applications' }
+			: { href: '/environments', text: 'Back to environments' }
+	);
 </script>
 
 <svelte:head>
@@ -7,14 +13,14 @@
 </svelte:head>
 
 <header>
-	<a class="brand" href="/applications">Forflow</a>
+	<a class="brand" href="/">Forflow</a>
 </header>
 
 <main class="panel">
 	<div class="grille" aria-hidden="true"></div>
 	<h1>{page.status === 404 ? 'Not found' : 'Something went wrong'}</h1>
 	<p>{page.error?.message}</p>
-	<a href="/applications">Back to applications</a>
+	<a href={back.href}>{back.text}</a>
 </main>
 
 <style>

@@ -1,21 +1,31 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { dateShort } from '#lib/format.ts';
-	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	type Props = {
+		title: string;
+		intro: string;
+		field: { id: string; label: string; placeholder: string };
+		records: { id: string; name: string; created_at: string }[];
+		href: (id: string) => string;
+		empty: string;
+		form: { name?: string; message?: string } | null;
+	};
+
+	let { title, intro, field, records, href, empty, form }: Props = $props();
 
 	let creating = $state(false);
+	const errorId = $derived(`${field.id}-error`);
 </script>
 
 <svelte:head>
-	<title>Applications · Forflow</title>
+	<title>{title} · Forflow</title>
 </svelte:head>
 
 <section class="panel">
 	<header>
-		<h1>Applications</h1>
-		<p class="meta">An application groups the endpoints that receive your webhooks.</p>
+		<h1>{title}</h1>
+		<p class="meta">{intro}</p>
 	</header>
 
 	<form
@@ -29,28 +39,28 @@
 			};
 		}}
 	>
-		<label for="app-name" class="label">New application</label>
+		<label for={field.id} class="label">{field.label}</label>
 		<div class="row">
 			<input
-				id="app-name"
+				id={field.id}
 				class="field"
 				name="name"
 				required
 				maxlength="100"
 				autocomplete="off"
-				placeholder="billing-service"
+				placeholder={field.placeholder}
 				value={form?.name ?? ''}
 				aria-invalid={form?.message ? 'true' : undefined}
-				aria-describedby={form?.message ? 'app-name-error' : undefined}
+				aria-describedby={form?.message ? errorId : undefined}
 			/>
 			<button class="btn btn-key" disabled={creating}>Create</button>
 		</div>
 		{#if form?.message}
-			<p id="app-name-error" class="error">{form.message}</p>
+			<p id={errorId} class="error">{form.message}</p>
 		{/if}
 	</form>
 
-	{#if data.applications.length}
+	{#if records.length}
 		<div class="table-wrap">
 			<table>
 				<thead>
@@ -61,13 +71,11 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each data.applications as app (app.id)}
+					{#each records as r (r.id)}
 						<tr>
-							<td class="name"><a href="/applications/{app.id}">{app.name}</a></td>
-							<td class="mono dim id-col" title={app.id}>{app.id.slice(0, 8)}</td>
-							<td class="time"
-								><time datetime={app.created_at}>{dateShort(app.created_at)}</time></td
-							>
+							<td class="name"><a href={href(r.id)}>{r.name}</a></td>
+							<td class="mono dim id-col" title={r.id}>{r.id.slice(0, 8)}</td>
+							<td class="time"><time datetime={r.created_at}>{dateShort(r.created_at)}</time></td>
 						</tr>
 					{/each}
 				</tbody>
@@ -76,7 +84,7 @@
 	{:else}
 		<div class="empty">
 			<div class="grille" aria-hidden="true"></div>
-			<p>No applications yet. Create the first one above.</p>
+			<p>{empty}</p>
 		</div>
 	{/if}
 </section>
