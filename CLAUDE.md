@@ -83,3 +83,30 @@ Event subscription (fan-out):
 - Prettier: tabs, single quotes, no trailing commas, print width 100.
 - `#lib` / `#lib/*` import aliases (package.json `imports`) map to `src/lib`.
 - `adapter-auto` is a placeholder. Choose a real adapter when deployment is decided.
+
+## UI / UX verification
+
+Check every UI or UX change with the local `google-chrome-stable`. Do not use the Claude in Chrome extension.
+
+1. Check the ports first: `ss -ltn | rg ':8080|:5173'`. The user usually runs the API (`:8080`) and the web dev server (`:5173`) already. Use their servers. Start your own only if a port is free. Never stop a process by name (`pkill -x api`, `pkill -f cmd/api`): that also kills the user's servers. Stop only the PID you started. Restarting the API in dev mode truncates messages, deliveries, and attempts.
+2. Take screenshots with headless Chrome, then read the PNG files. Use a throwaway profile in the scratchpad.
+
+   ```sh
+   google-chrome-stable --headless=new --disable-gpu --hide-scrollbars \
+     --user-data-dir=<scratchpad>/chrome --window-size=1280,800 \
+     --screenshot=<scratchpad>/shots/<name>.png http://localhost:5173/<path>
+   ```
+
+   Take every changed page at desktop (`1280,800`) and mobile (`390,844`). Include the empty and error states (for example an unknown ID that returns 404).
+3. Test form actions with curl. SvelteKit needs the `Origin` header:
+
+   ```sh
+   curl -s -w ' [%{http_code}]\n' -H 'Origin: http://localhost:5173' -H 'Accept: application/json' \
+     -H 'Content-Type: application/x-www-form-urlencoded' \
+     -X POST 'localhost:5173/<path>?/<action>' -d 'name=x'
+   ```
+
+   Prefer error cases that do not write data. Tell the user about any test rows you create.
+4. When the user wants to see the result, open a visible window with a separate profile:
+   `nohup google-chrome-stable --user-data-dir=<scratchpad>/chrome-view --no-first-run --new-window http://localhost:5173/ >/dev/null 2>&1 &`
+5. Headless screenshots cannot click. Tell the user which interactions (dropdowns, create flows) you did not check.

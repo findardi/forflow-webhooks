@@ -2,13 +2,14 @@ package worker
 
 import (
 	"context"
+	"crypto/cipher"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/findardi/forflow-webhooks/server/db/store/sqlc"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"golang.org/x/sync/errgroup"
 )
 
 const (
@@ -21,9 +22,9 @@ type Worker struct {
 	svc *Service
 }
 
-func NewWorker(pool *pgxpool.Pool, log *slog.Logger, development string) *Worker {
+func NewWorker(pool *pgxpool.Pool, log *slog.Logger, aead cipher.AEAD, dev bool) *Worker {
 	return &Worker{
-		svc: NewService(pool, log, development),
+		svc: NewService(pool, log, aead, dev),
 	}
 }
 
@@ -34,55 +35,50 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 
 	if n > 0 {
-		w.svc.Log.Warn("orpahned deliveries reset to pending", "count", n)
+		w.svc.Log.Warn("orpahned deliveries reset", "count", n)
 	}
 
 	jobs := make(chan sqlc.GetClaimRow)
 	sem := make(chan struct{}, workers)
-	g, ctx := errgroup.WithContext(ctx)
+	var wg sync.WaitGroup
 
-	g.Go(func() error {
+	wg.Go(func() {
 		defer close(jobs)
-		return w.poll(ctx, jobs, sem)
+		w.poll(ctx, jobs, sem)
 	})
 
 	for range workers {
-		g.Go(func() error {
+		wg.Go(func() {
 			for job := range jobs {
 				workCtx := context.WithoutCancel(ctx)
-				w.svc.Record(workCtx, job, w.svc.Send(workCtx, job))
+				w.svc.Record(workCtx, ctx, job, w.svc.Send(workCtx, job))
 				<-sem
 			}
-			return nil
 		})
 	}
 
-	return g.Wait()
+	wg.Wait()
+	return nil
 }
 
-func (w *Worker) poll(ctx context.Context, jobs chan<- sqlc.GetClaimRow, sem chan struct{}) error {
+func (w *Worker) poll(ctx context.Context, jobs chan<- sqlc.GetClaimRow, sem chan struct{}) {
 	for {
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case sem <- struct{}{}:
 		}
 
 		job, ok, err := w.svc.Claim(ctx, maxPerEndpoint)
-		if err != nil {
-			<-sem
-			if ctx.Err() != nil {
-				return nil
-			}
-
-			return err
+		if err != nil && ctx.Err() == nil {
+			w.svc.Log.Error("claim delivery", "error", err)
 		}
 
-		if !ok {
+		if err != nil || !ok {
 			<-sem
 			select {
 			case <-ctx.Done():
-				return nil
+				return
 			case <-time.After(pollInterval):
 			}
 			continue

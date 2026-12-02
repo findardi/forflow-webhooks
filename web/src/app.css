@@ -172,6 +172,84 @@ a {
 	cursor: not-allowed;
 }
 
+.icon-btn {
+	position: relative;
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-s);
+	background: none;
+	color: var(--ink-2);
+	cursor: pointer;
+	transition:
+		background-color 120ms ease-out,
+		transform 80ms ease-out;
+}
+
+.icon-btn:hover,
+.icon-btn[aria-expanded='true'] {
+	background: var(--ground);
+	color: var(--ink);
+}
+
+.icon-btn:active {
+	transform: translateY(1px);
+}
+
+.icon-btn.ghost {
+	width: 42px;
+	height: 42px;
+	border: 1px solid var(--ink);
+	color: var(--ink);
+}
+
+.icon-btn.ghost:hover,
+.icon-btn.ghost[aria-expanded='true'] {
+	background: var(--panel-sunk);
+}
+
+[data-tip]::after {
+	content: attr(data-tip);
+	position: absolute;
+	bottom: calc(100% + 6px);
+	left: 50%;
+	z-index: 1;
+	padding: 4px 8px;
+	border-radius: var(--radius-s);
+	background: var(--ink);
+	color: #fff;
+	font: 500 13px/1.4 var(--sans);
+	white-space: nowrap;
+	pointer-events: none;
+	opacity: 0;
+	translate: -50% 2px;
+	transition:
+		opacity 120ms ease-out,
+		translate 120ms ease-out;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+	opacity: 1;
+	translate: -50% 0;
+}
+
+/* At a row's right edge a centred tip would push the table into horizontal scroll. */
+[data-tip].tip-end::after {
+	left: auto;
+	right: 0;
+	translate: 0 2px;
+}
+
+[data-tip].tip-end:hover::after,
+[data-tip].tip-end:focus-visible::after {
+	translate: 0 0;
+}
+
 .sr-only {
 	position: absolute;
 	width: 1px;

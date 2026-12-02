@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { dateExact, dateLong } from '#lib/format.ts';
 	import type { Attempt } from '#lib/server/api.ts';
 	import type { PageProps } from './$types';
@@ -6,6 +7,10 @@
 	let { data }: PageProps = $props();
 
 	const d = $derived(data.delivery);
+	const endpoint = $derived(page.url.searchParams.get('endpoint'));
+	const backHref = $derived(
+		`/environments/${data.environment.id}/applications/${data.application.id}?tab=messages${endpoint ? `&endpoint=${encodeURIComponent(endpoint)}` : ''}`
+	);
 	const n = $derived(data.attempts.length);
 
 	const kinds: Record<string, string> = {
@@ -58,9 +63,7 @@
 				<span>Created {dateLong(d.created_at)}</span>
 			</p>
 		</div>
-		<a class="btn btn-ghost back" href="/applications/{data.application.id}?tab=messages"
-			>Back to messages</a
-		>
+		<a class="btn btn-ghost back" href={backHref}>Back to messages</a>
 	</header>
 
 	<dl class="facts">

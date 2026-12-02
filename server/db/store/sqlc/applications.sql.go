@@ -13,20 +13,29 @@ import (
 
 const createApplication = `-- name: CreateApplication :one
 insert into applications
-    (name)
-values
-    ($1)
-returning id, name, created_at, deleted_at
+    (name, environment_id)
+select $1, $2
+where exists (
+    select 1 from environments
+    where id = $2 and deleted_at is null
+)
+returning id, name, created_at, deleted_at, environment_id
 `
 
-func (q *Queries) CreateApplication(ctx context.Context, name string) (Application, error) {
-	row := q.db.QueryRow(ctx, createApplication, name)
+type CreateApplicationParams struct {
+	Name          string      `json:"name"`
+	EnvironmentID pgtype.UUID `json:"environment_id"`
+}
+
+func (q *Queries) CreateApplication(ctx context.Context, arg CreateApplicationParams) (Application, error) {
+	row := q.db.QueryRow(ctx, createApplication, arg.Name, arg.EnvironmentID)
 	var i Application
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.EnvironmentID,
 	)
 	return i, err
 }
@@ -45,14 +54,26 @@ func (q *Queries) DeleteApplication(ctx context.Context, id pgtype.UUID) (int64,
 	return result.RowsAffected(), nil
 }
 
+const deleteApplicationsByEnvironment = `-- name: DeleteApplicationsByEnvironment :exec
+update applications
+set deleted_at = now()
+where environment_id = $1 and deleted_at is null
+`
+
+func (q *Queries) DeleteApplicationsByEnvironment(ctx context.Context, environmentID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteApplicationsByEnvironment, environmentID)
+	return err
+}
+
 const listApplications = `-- name: ListApplications :many
-select id, name, created_at, deleted_at from applications
+select id, name, created_at, deleted_at, environment_id from applications
 where deleted_at is null
+and environment_id = $1
 order by created_at asc
 `
 
-func (q *Queries) ListApplications(ctx context.Context) ([]Application, error) {
-	rows, err := q.db.Query(ctx, listApplications)
+func (q *Queries) ListApplications(ctx context.Context, environmentID pgtype.UUID) ([]Application, error) {
+	rows, err := q.db.Query(ctx, listApplications, environmentID)
 	if err != nil {
 		return nil, err
 	}
@@ -65,6 +86,7 @@ func (q *Queries) ListApplications(ctx context.Context) ([]Application, error) {
 			&i.Name,
 			&i.CreatedAt,
 			&i.DeletedAt,
+			&i.EnvironmentID,
 		); err != nil {
 			return nil, err
 		}

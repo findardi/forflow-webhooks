@@ -5,13 +5,13 @@
 	import type { DeliveredMessage, Endpoint } from '#lib/server/api.ts';
 
 	type Props = {
-		appId: string;
+		appHref: string;
 		endpoints: Endpoint[];
 		endpointId: string | null;
 		messages: DeliveredMessage[];
 	};
 
-	let { appId, endpoints, endpointId, messages }: Props = $props();
+	let { appHref, endpoints, endpointId, messages }: Props = $props();
 
 	const sample = '{\n  "type": "test.ping",\n  "data": { "hello": "world" }\n}';
 
@@ -140,7 +140,7 @@
 		<div class="grille" aria-hidden="true"></div>
 		<p>
 			No endpoints yet, so a message has nowhere to go. It reaches only the endpoints that exist
-			when it is sent. <a href="/applications/{appId}">Add an endpoint</a> first.
+			when it is sent. <a href={appHref}>Add an endpoint</a> first.
 		</p>
 	</div>
 {:else if messages.length}
@@ -182,9 +182,11 @@
 						<td class="act-col">
 							{#if m.delivery_id}
 								<a
-									class="eye"
-									href="/applications/{appId}/deliveries/{m.delivery_id}"
-									title="View attempts"
+									class="icon-btn tip-end"
+									href="{appHref}/deliveries/{m.delivery_id}{endpointId
+										? `?endpoint=${endpointId}`
+										: ''}"
+									data-tip="View attempts"
 									aria-label="View attempts of the delivery to {m.endpoint_url ?? 'this endpoint'}"
 								>
 									<svg
@@ -342,20 +344,6 @@
 	.act-col {
 		width: 56px;
 		padding: 10px 20px 0 0;
-	}
-
-	.eye {
-		display: grid;
-		place-items: center;
-		width: 32px;
-		height: 32px;
-		border-radius: var(--radius-s);
-		color: var(--ink-2);
-	}
-
-	.eye:hover {
-		background: var(--ground);
-		color: var(--ink);
 	}
 
 	.status-col {

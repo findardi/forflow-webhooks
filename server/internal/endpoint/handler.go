@@ -1,6 +1,7 @@
 package endpoint
 
 import (
+	"crypto/cipher"
 	"errors"
 	"net/http"
 
@@ -12,9 +13,9 @@ type Handler struct {
 	svc *Service
 }
 
-func NewHandler(pool *pgxpool.Pool) *Handler {
+func NewHandler(pool *pgxpool.Pool, aead cipher.AEAD, dev bool) *Handler {
 	return &Handler{
-		svc: NewService(pool),
+		svc: NewService(pool, aead, dev),
 	}
 }
 

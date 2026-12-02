@@ -1,8 +1,16 @@
 import { API_URL } from '$app/env/private';
 import { error } from '@sveltejs/kit';
 
+export type Environment = {
+	id: string;
+	name: string;
+	created_at: string;
+	deleted_at: string | null;
+};
+
 export type Application = {
 	id: string;
+	environment_id: string;
 	name: string;
 	created_at: string;
 	deleted_at: string | null;

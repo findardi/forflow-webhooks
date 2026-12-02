@@ -25,7 +25,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.svc.Create(r.Context(), req)
+	result, err := h.svc.Create(r.Context(), r.PathValue("envID"), req)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -35,7 +35,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
-	result, err := h.svc.List(r.Context())
+	result, err := h.svc.List(r.Context(), r.PathValue("envID"))
 	if err != nil {
 		writeError(w, err)
 		return
@@ -55,9 +55,9 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func writeError(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, ErrInvalidApplicationID), errors.Is(err, ErrInvalidName):
+	case errors.Is(err, ErrInvalidApplicationID), errors.Is(err, ErrInvalidName), errors.Is(err, ErrInvalidEnvironmentID):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-	case errors.Is(err, ErrApplicationNotFound):
+	case errors.Is(err, ErrApplicationNotFound), errors.Is(err, ErrEnvironmentNotFound):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	default:
 		http.Error(w, "internal server error", http.StatusInternalServerError)

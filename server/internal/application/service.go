@@ -9,6 +9,7 @@ import (
 
 	"github.com/findardi/forflow-webhooks/server/db/store/sqlc"
 	"github.com/findardi/forflow-webhooks/server/internal/helper"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -17,7 +18,9 @@ const maxNameLength = 100
 var (
 	ErrInvalidName          = errors.New("invalid name")
 	ErrInvalidApplicationID = errors.New("invalid application_id")
+	ErrInvalidEnvironmentID = errors.New("invalid environment_id")
 	ErrApplicationNotFound  = errors.New("application not found")
+	ErrEnvironmentNotFound  = errors.New("environment not found")
 )
 
 type Service struct {
@@ -32,7 +35,12 @@ func NewService(pool *pgxpool.Pool) *Service {
 	}
 }
 
-func (s *Service) Create(ctx context.Context, request CreateRequest) (sqlc.Application, error) {
+func (s *Service) Create(ctx context.Context, environmentID string, request CreateRequest) (sqlc.Application, error) {
+	envID, err := helper.ToUUID(environmentID)
+	if err != nil {
+		return sqlc.Application{}, fmt.Errorf("%w: %w", ErrInvalidEnvironmentID, err)
+	}
+
 	name := strings.TrimSpace(request.Name)
 	if name == "" {
 		return sqlc.Application{}, fmt.Errorf("%w: name is required", ErrInvalidName)
@@ -41,7 +49,13 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (sqlc.Appli
 		return sqlc.Application{}, fmt.Errorf("%w: max %d characters", ErrInvalidName, maxNameLength)
 	}
 
-	result, err := s.q.CreateApplication(ctx, name)
+	result, err := s.q.CreateApplication(ctx, sqlc.CreateApplicationParams{
+		Name:          name,
+		EnvironmentID: envID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return sqlc.Application{}, ErrEnvironmentNotFound
+	}
 	if err != nil {
 		return sqlc.Application{}, fmt.Errorf("create application: %w", err)
 	}
@@ -49,8 +63,12 @@ func (s *Service) Create(ctx context.Context, request CreateRequest) (sqlc.Appli
 	return result, nil
 }
 
-func (s *Service) List(ctx context.Context) ([]sqlc.Application, error) {
-	result, err := s.q.ListApplications(ctx)
+func (s *Service) List(ctx context.Context, environmentID string) ([]sqlc.Application, error) {
+	envID, err := helper.ToUUID(environmentID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidEnvironmentID, err)
+	}
+	result, err := s.q.ListApplications(ctx, envID)
 	if err != nil {
 		return nil, fmt.Errorf("list applications: %w", err)
 	}

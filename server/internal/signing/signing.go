@@ -1,6 +1,8 @@
 package signing
 
 import (
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -31,6 +33,15 @@ func GenerateSecret() []byte {
 	_, _ = rand.Read(buf)
 
 	return buf
+}
+
+func NewSecretCipher(key []byte) (cipher.AEAD, error) {
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+
+	return cipher.NewGCMWithRandomNonce(block)
 }
 
 func EncodeSecret(raw []byte) string {

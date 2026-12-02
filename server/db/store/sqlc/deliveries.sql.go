@@ -24,6 +24,22 @@ func (q *Queries) CancelDeliveriesByApplication(ctx context.Context, application
 	return err
 }
 
+const cancelDeliveriesByEnvironment = `-- name: CancelDeliveriesByEnvironment :exec
+update deliveries
+set status = 'canceled', updated_at = now()
+where status = 'pending'
+and endpoint_id in (
+    select e.id from endpoints e
+    join applications a on a.id = e.application_id
+    where a.environment_id = $1
+)
+`
+
+func (q *Queries) CancelDeliveriesByEnvironment(ctx context.Context, environmentID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, cancelDeliveriesByEnvironment, environmentID)
+	return err
+}
+
 const cancelStatusDeliveries = `-- name: CancelStatusDeliveries :exec
 update deliveries
 set status = 'canceled', updated_at = now()
@@ -68,7 +84,7 @@ where d.id = (
             and x.status = 'processing') < $1::int
     order by p.next_attempt_at
     limit 1
-    for update skip locked
+    for update of p skip locked
 )
 and m.id = d.message_id
 and e.id = d.endpoint_id
@@ -150,11 +166,16 @@ func (q *Queries) GetDeliveryByApplication(ctx context.Context, arg GetDeliveryB
 const markFailed = `-- name: MarkFailed :execrows
 update deliveries
 set status = 'failed', attempt_count = attempt_count + 1, updated_at = now()
-where id = $1 and status = 'processing'
+where id = $1 and status = 'processing' and attempt_count = $2
 `
 
-func (q *Queries) MarkFailed(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, markFailed, id)
+type MarkFailedParams struct {
+	ID           pgtype.UUID `json:"id"`
+	AttemptCount int32       `json:"attempt_count"`
+}
+
+func (q *Queries) MarkFailed(ctx context.Context, arg MarkFailedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markFailed, arg.ID, arg.AttemptCount)
 	if err != nil {
 		return 0, err
 	}
@@ -164,11 +185,16 @@ func (q *Queries) MarkFailed(ctx context.Context, id pgtype.UUID) (int64, error)
 const markSuccess = `-- name: MarkSuccess :execrows
 update deliveries
 set status = 'succeeded', attempt_count = attempt_count + 1, updated_at = now()
-where id = $1 and status = 'processing'
+where id = $1 and status = 'processing' and attempt_count = $2
 `
 
-func (q *Queries) MarkSuccess(ctx context.Context, id pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, markSuccess, id)
+type MarkSuccessParams struct {
+	ID           pgtype.UUID `json:"id"`
+	AttemptCount int32       `json:"attempt_count"`
+}
+
+func (q *Queries) MarkSuccess(ctx context.Context, arg MarkSuccessParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markSuccess, arg.ID, arg.AttemptCount)
 	if err != nil {
 		return 0, err
 	}
@@ -176,8 +202,11 @@ func (q *Queries) MarkSuccess(ctx context.Context, id pgtype.UUID) (int64, error
 }
 
 const resetProcessing = `-- name: ResetProcessing :execrows
-update deliveries set status = 'pending', updated_at = now()
-where status = 'processing'
+update deliveries d
+set status = case when e.deleted_at is null then 'pending' else 'canceled' end,
+    updated_at = now()
+from endpoints e
+where d.status = 'processing' and e.id = d.endpoint_id
 `
 
 func (q *Queries) ResetProcessing(ctx context.Context) (int64, error) {
@@ -188,24 +217,27 @@ func (q *Queries) ResetProcessing(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
-const retryAttempt = `-- name: RetryAttempt :execrows
-update deliveries
-set status = 'pending',
-    attempt_count = attempt_count + 1,
-    next_attempt_at = $2,
+const retryAttempt = `-- name: RetryAttempt :one
+update deliveries d
+set status = case when e.deleted_at is null then 'pending' else 'canceled' end,
+    attempt_count = d.attempt_count + 1,
+    next_attempt_at = $1,
     updated_at = now()
-where id = $1 and status = 'processing'
+from endpoints e
+where d.id = $2 and d.status = 'processing'
+and d.attempt_count = $3 and e.id = d.endpoint_id
+returning d.status
 `
 
 type RetryAttemptParams struct {
-	ID            pgtype.UUID        `json:"id"`
 	NextAttemptAt pgtype.Timestamptz `json:"next_attempt_at"`
+	ID            pgtype.UUID        `json:"id"`
+	AttemptCount  int32              `json:"attempt_count"`
 }
 
-func (q *Queries) RetryAttempt(ctx context.Context, arg RetryAttemptParams) (int64, error) {
-	result, err := q.db.Exec(ctx, retryAttempt, arg.ID, arg.NextAttemptAt)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) RetryAttempt(ctx context.Context, arg RetryAttemptParams) (string, error) {
+	row := q.db.QueryRow(ctx, retryAttempt, arg.NextAttemptAt, arg.ID, arg.AttemptCount)
+	var status string
+	err := row.Scan(&status)
+	return status, err
 }

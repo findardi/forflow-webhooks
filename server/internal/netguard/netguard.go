@@ -23,7 +23,7 @@ var blockedPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("2002::/16"),     // 6to4 can wrap an internal IPv4 address too
 }
 
-func blocked(ip netip.Addr) bool {
+func Blocked(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	if ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsMulticast() {
 		return true
@@ -43,7 +43,7 @@ func control(_, address string, _ syscall.RawConn) error {
 	if err != nil {
 		return fmt.Errorf("%w: unparsable address %q", ErrBlocked, address)
 	}
-	if blocked(ip) {
+	if Blocked(ip) {
 		return fmt.Errorf("%w: %s", ErrBlocked, ip)
 	}
 	return nil

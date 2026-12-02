@@ -29,3 +29,9 @@ update endpoints
         previous_secret_expires_at = now() + interval '24 hours',
         secret = sqlc.arg(secret)
 where id = sqlc.arg(id) and application_id = sqlc.arg(application_id) and deleted_at is null;
+
+-- name: DeleteEndpointsByEnvironment :exec
+update endpoints
+set deleted_at = now()
+where deleted_at is null
+and application_id in (select id from applications where environment_id = $1);

@@ -1,5 +1,4 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { createApplication } from '#lib/server/actions.ts';
 import {
 	api,
 	ApiError,
@@ -49,7 +48,6 @@ const messages: Record<number, string> = {
 };
 
 export const actions = {
-	create: createApplication,
 	add: async ({ request, fetch, params }) => {
 		const url = String((await request.formData()).get('url') ?? '').trim();
 		if (!url) return fail(400, { url, message: messages[400] });
@@ -140,7 +138,8 @@ export const actions = {
 	deleteApplication: async ({ request, fetch, params }) => {
 		const typed = String((await request.formData()).get('confirm') ?? '').trim();
 		// Re-check the typed name here too: the disabled button is only a client-side hint.
-		const apps = await api<Application[]>(fetch, '/applications');
+		const base = `/environments/${params.envId}/applications`;
+		const apps = await api<Application[]>(fetch, base);
 		const app = apps.find((a) => a.id === params.id);
 		if (app && typed !== app.name) {
 			return fail(400, {
@@ -155,6 +154,6 @@ export const actions = {
 				if (!(e instanceof ApiError && e.status === 404)) throw e;
 			}
 		}
-		redirect(303, '/applications');
+		redirect(303, base);
 	}
 };
