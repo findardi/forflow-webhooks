@@ -199,6 +199,7 @@ Modest rounding: 10px on panels, 6px on controls. Borders are always 1px. Error 
 
 ### Destructive actions
 - **Endpoint row:** a quiet trash icon button (tooltip "Delete") arms the row (Matte Ground fill). Above 800px the action cell reserves the armed pair's width so columns never shift. Confirm (Danger) appears to its left and Cancel takes the trigger's spot, so a double click cancels. Escape cancels.
+- **Environment row:** on `/environments`, a quiet trash icon (tooltip "Delete…") ends each row. It expands the row in place like Rotate: Sunk Panel row and full-width cell with a "Delete environment" Label, a note that its applications and endpoints go with it, pending deliveries are canceled and history stays, then the exact-name field, the Danger "Delete environment" (enabled on a match) and a ghost Cancel. Escape cancels; one row open at a time.
 - **Application:** a ghost trash icon (tooltip "Delete application…") sits beside the ghost copy-ID icon in the header. It opens a Sunk Panel strip under the header that names what goes with it (endpoint count) and asks for the exact name before the Danger button enables. The server checks the name too.
 
 ## Do's and Don'ts

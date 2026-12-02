@@ -29,6 +29,20 @@ func (q *Queries) CreateEnvironment(ctx context.Context, name string) (Environme
 	return i, err
 }
 
+const deleteEnvironment = `-- name: DeleteEnvironment :execrows
+update environments
+set deleted_at = now()
+where id = $1 and deleted_at is null
+`
+
+func (q *Queries) DeleteEnvironment(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteEnvironment, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getEnvironment = `-- name: GetEnvironment :one
 select id, name, created_at, deleted_at from environments where deleted_at is null and id = $1
 `

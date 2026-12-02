@@ -18,3 +18,8 @@ order by created_at asc;
 update applications
 set deleted_at = now()
 where id = $1 and deleted_at is null;
+
+-- name: DeleteApplicationsByEnvironment :exec
+update applications
+set deleted_at = now()
+where environment_id = $1 and deleted_at is null;

@@ -110,6 +110,7 @@ func registerEnvironmentRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {
 	mux.HandleFunc("POST /environments", h.CreateEnvironment)
 	mux.HandleFunc("GET /environments", h.List)
 	mux.HandleFunc("GET /environments/{envID}", h.GetEnvironment)
+	mux.HandleFunc("DELETE /environments/{envID}", h.Delete)
 }
 
 func registerApplicationRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {

@@ -16,5 +16,26 @@ export const actions = {
 			throw e;
 		}
 		redirect(303, `/environments/${env.id}/applications`);
+	},
+	deleteEnvironment: async ({ request, fetch }) => {
+		const data = await request.formData();
+		const id = String(data.get('environment_id') ?? '');
+		const typed = String(data.get('confirm') ?? '').trim();
+		const env = (await api<Environment[]>(fetch, '/environments')).find((e) => e.id === id);
+		if (env && typed !== env.name) {
+			return fail(400, {
+				deleteId: id,
+				confirm: typed,
+				message: 'Type the exact environment name to delete it.'
+			});
+		}
+		if (env) {
+			try {
+				await api(fetch, `/environments/${env.id}`, undefined, 'DELETE');
+			} catch (e) {
+				if (!(e instanceof ApiError && e.status === 404)) throw e;
+			}
+		}
+		return { deleted: id };
 	}
 };

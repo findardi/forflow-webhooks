@@ -54,6 +54,17 @@ func (q *Queries) DeleteApplication(ctx context.Context, id pgtype.UUID) (int64,
 	return result.RowsAffected(), nil
 }
 
+const deleteApplicationsByEnvironment = `-- name: DeleteApplicationsByEnvironment :exec
+update applications
+set deleted_at = now()
+where environment_id = $1 and deleted_at is null
+`
+
+func (q *Queries) DeleteApplicationsByEnvironment(ctx context.Context, environmentID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteApplicationsByEnvironment, environmentID)
+	return err
+}
+
 const listApplications = `-- name: ListApplications :many
 select id, name, created_at, deleted_at, environment_id from applications
 where deleted_at is null

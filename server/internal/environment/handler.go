@@ -54,6 +54,15 @@ func (h *Handler) GetEnvironment(w http.ResponseWriter, r *http.Request) {
 	helper.WriteJSON(w, http.StatusOK, result)
 }
 
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+	if err := h.svc.Delete(r.Context(), r.PathValue("envID")); err != nil {
+		writeError(w, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func writeError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidEnvironmentID), errors.Is(err, ErrInvalidName):

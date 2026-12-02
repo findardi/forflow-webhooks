@@ -88,7 +88,7 @@ Event subscription (fan-out):
 
 Check every UI or UX change with the local `google-chrome-stable`. Do not use the Claude in Chrome extension.
 
-1. Check the ports first: `ss -ltn | rg ':8080|:5173'`. The user usually runs the API (`:8080`) and the web dev server (`:5173`) already. Use their servers. Start your own only if a port is free.
+1. Check the ports first: `ss -ltn | rg ':8080|:5173'`. The user usually runs the API (`:8080`) and the web dev server (`:5173`) already. Use their servers. Start your own only if a port is free. Never stop a process by name (`pkill -x api`, `pkill -f cmd/api`): that also kills the user's servers. Stop only the PID you started. Restarting the API in dev mode truncates messages, deliveries, and attempts.
 2. Take screenshots with headless Chrome, then read the PNG files. Use a throwaway profile in the scratchpad.
 
    ```sh

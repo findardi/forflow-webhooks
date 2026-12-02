@@ -75,3 +75,47 @@ func (s *Service) GetEnvironment(ctx context.Context, environmentID string) (sql
 
 	return result, nil
 }
+
+func (s *Service) Delete(ctx context.Context, environmentID string) error {
+	envID, err := helper.ToUUID(environmentID)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidEnvironmentID, err)
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin delete: %w", err)
+	}
+
+	defer func() {
+		_ = tx.Rollback(context.WithoutCancel(ctx))
+	}()
+
+	q := s.q.WithTx(tx)
+
+	rows, err := q.DeleteEnvironment(ctx, envID)
+	if err != nil {
+		return fmt.Errorf("delete environment: %w", err)
+	}
+	if rows == 0 {
+		return ErrEnvironmentNotFound
+	}
+
+	if err := q.DeleteApplicationsByEnvironment(ctx, envID); err != nil {
+		return fmt.Errorf("delete applications: %w", err)
+	}
+
+	if err := q.DeleteEndpointsByEnvironment(ctx, envID); err != nil {
+		return fmt.Errorf("delete endpoints: %w", err)
+	}
+
+	if err := q.CancelDeliveriesByEnvironment(ctx, envID); err != nil {
+		return fmt.Errorf("cancel deliveries: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit delete: %w", err)
+	}
+
+	return nil
+}

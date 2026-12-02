@@ -24,6 +24,22 @@ func (q *Queries) CancelDeliveriesByApplication(ctx context.Context, application
 	return err
 }
 
+const cancelDeliveriesByEnvironment = `-- name: CancelDeliveriesByEnvironment :exec
+update deliveries
+set status = 'canceled', updated_at = now()
+where status = 'pending'
+and endpoint_id in (
+    select e.id from endpoints e
+    join applications a on a.id = e.application_id
+    where a.environment_id = $1
+)
+`
+
+func (q *Queries) CancelDeliveriesByEnvironment(ctx context.Context, environmentID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, cancelDeliveriesByEnvironment, environmentID)
+	return err
+}
+
 const cancelStatusDeliveries = `-- name: CancelStatusDeliveries :exec
 update deliveries
 set status = 'canceled', updated_at = now()

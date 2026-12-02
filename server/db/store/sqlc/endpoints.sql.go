@@ -79,6 +79,18 @@ func (q *Queries) DeleteEndpointsByApplication(ctx context.Context, applicationI
 	return err
 }
 
+const deleteEndpointsByEnvironment = `-- name: DeleteEndpointsByEnvironment :exec
+update endpoints
+set deleted_at = now()
+where deleted_at is null
+and application_id in (select id from applications where environment_id = $1)
+`
+
+func (q *Queries) DeleteEndpointsByEnvironment(ctx context.Context, environmentID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteEndpointsByEnvironment, environmentID)
+	return err
+}
+
 const listEndpointsByApplicationID = `-- name: ListEndpointsByApplicationID :many
 select id, application_id, url, created_at, deleted_at from endpoints
 where application_id = $1 and deleted_at is null

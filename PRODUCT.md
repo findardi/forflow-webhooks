@@ -33,6 +33,7 @@ API available today (Go, `server/internal/app/app.go`):
 - `GET /environments`. Lists environments, oldest first. `GET /environments/{envID}`: one environment; 400 invalid ID, 404 not found.
 - `POST /environments/{envID}/applications` with `{ name }`. Same name rules. 400 invalid name or environment ID, 404 environment not found or deleted.
 - `GET /environments/{envID}/applications`. Lists the environment's applications, oldest first.
+- `DELETE /environments/{envID}`. Soft delete, in one transaction with its applications and their endpoints. Pending deliveries of those endpoints become `canceled`; messages, attempts, and settled deliveries stay. 400 invalid ID, 404 not found or already deleted.
 - `POST /applications/{appID}/endpoints` with `{ url }`. Returns `{ secret, result }`: the `whsec_` signing secret, shown only in this response, and the endpoint. 400 invalid URL or app ID, 404 application not found, 409 endpoint URL already exists for that application.
 - `GET /applications/{appID}/endpoints`. Lists endpoints, oldest first. Never includes the secret.
 - `POST /applications/{appID}/endpoints/{endpointID}/secret/rotate`. Returns `{ secret }`, the new signing secret, shown only in this response. The previous secret keeps signing for 24 hours; rotating again inside that window ends it immediately. 400 invalid ID, 404 endpoint not found or deleted.
@@ -49,7 +50,7 @@ API available today (Go, `server/internal/app/app.go`):
 Scope rules:
 
 - The dashboard covers only the APIs above. Do not design screens or fake data for event types or API keys until the API exists.
-- No auth for now. Login and the auto-created organization come later. Environments have no delete or rename yet.
+- No auth for now. Login and the auto-created organization come later. Environments have no rename yet.
 - No update endpoints exist yet. A separate worker process sends pending deliveries and retries failures on a schedule, up to 7 attempts.
 
 Stack: SvelteKit (Svelte 5 runes), TypeScript, Bun, Vite. Prettier: tabs, single quotes, no trailing commas, width 100.

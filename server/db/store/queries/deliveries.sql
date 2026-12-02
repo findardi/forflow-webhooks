@@ -76,3 +76,12 @@ set status = case when e.deleted_at is null then 'pending' else 'canceled' end,
     updated_at = now()
 from endpoints e
 where d.status = 'processing' and e.id = d.endpoint_id;
+-- name: CancelDeliveriesByEnvironment :exec
+update deliveries
+set status = 'canceled', updated_at = now()
+where status = 'pending'
+and endpoint_id in (
+    select e.id from endpoints e
+    join applications a on a.id = e.application_id
+    where a.environment_id = $1
+);

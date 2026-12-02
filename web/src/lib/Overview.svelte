@@ -1,18 +1,35 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { dateShort } from '#lib/format.ts';
+
+	type Row = { id: string; name: string; created_at: string };
 
 	type Props = {
 		title: string;
 		intro: string;
 		field: { id: string; label: string; placeholder: string };
-		records: { id: string; name: string; created_at: string }[];
+		records: Row[];
 		href: (id: string) => string;
 		empty: string;
 		form: { name?: string; message?: string } | null;
+		rowAction?: Snippet<[Row]>;
+		rowDetail?: Snippet<[Row]>;
+		openId?: string | null;
 	};
 
-	let { title, intro, field, records, href, empty, form }: Props = $props();
+	let {
+		title,
+		intro,
+		field,
+		records,
+		href,
+		empty,
+		form,
+		rowAction,
+		rowDetail,
+		openId = null
+	}: Props = $props();
 
 	let creating = $state(false);
 	const errorId = $derived(`${field.id}-error`);
@@ -68,15 +85,22 @@
 						<th class="label" scope="col">Name</th>
 						<th class="label id-col" scope="col">ID</th>
 						<th class="label time" scope="col">Created (UTC)</th>
+						{#if rowAction}<th scope="col"><span class="sr-only">Actions</span></th>{/if}
 					</tr>
 				</thead>
 				<tbody>
 					{#each records as r (r.id)}
-						<tr>
+						<tr class:open={openId === r.id}>
 							<td class="name"><a href={href(r.id)}>{r.name}</a></td>
 							<td class="mono dim id-col" title={r.id}>{r.id.slice(0, 8)}</td>
 							<td class="time"><time datetime={r.created_at}>{dateShort(r.created_at)}</time></td>
+							{#if rowAction}<td class="act">{@render rowAction(r)}</td>{/if}
 						</tr>
+						{#if rowDetail && openId === r.id}
+							<tr class="expand">
+								<td colspan="4">{@render rowDetail(r)}</td>
+							</tr>
+						{/if}
 					{/each}
 				</tbody>
 			</table>
@@ -166,6 +190,29 @@
 		text-align: right;
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
+	}
+
+	.act {
+		width: 1%;
+		padding-block: 9px;
+		text-align: right;
+		white-space: nowrap;
+	}
+
+	tbody tr.open,
+	tbody tr.open:hover,
+	tbody tr.expand,
+	tbody tr.expand:hover {
+		background: var(--panel-sunk);
+	}
+
+	tbody tr.open td {
+		border-bottom: 0;
+	}
+
+	.expand td {
+		padding-top: 4px;
+		padding-bottom: 24px;
 	}
 
 	.empty {
