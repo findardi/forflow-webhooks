@@ -34,7 +34,7 @@
 		type="button"
 		id="del-env-{env.id}"
 		class="icon-btn tip-end"
-		data-tip="Delete…"
+		data-tip="Delete environment…"
 		aria-label="Delete environment {env.name}"
 		aria-expanded={openId === env.id}
 		aria-controls="delete-env-{env.id}"
@@ -76,8 +76,8 @@
 	>
 		<h2 class="label">Delete environment</h2>
 		<p class="note">
-			Deletes {env.name} with all its applications and their endpoints. Pending deliveries are canceled;
-			sent messages and attempts stay. This cannot be undone.
+			Deletes {env.name}, its applications, and their endpoints. Pending deliveries are canceled.
+			This cannot be undone.
 		</p>
 		<input type="hidden" name="environment_id" value={env.id} />
 		<label for="confirm-env-{env.id}">Type <strong>{env.name}</strong> to confirm</label>
@@ -95,7 +95,7 @@
 				{@attach focus}
 			/>
 			<button class="btn btn-danger" disabled={confirmName.trim() !== env.name || deleting}>
-				Delete environment
+				{deleting ? 'Deleting…' : 'Delete environment'}
 			</button>
 			<button type="button" class="btn btn-ghost" onclick={close}>Cancel</button>
 		</div>
