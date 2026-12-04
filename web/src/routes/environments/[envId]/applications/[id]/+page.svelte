@@ -153,7 +153,7 @@
 				id="delete-app"
 				class="icon-btn ghost tip-end"
 				data-tip="Delete application…"
-				aria-label="Delete application"
+				aria-label="Delete application {data.application.name}"
 				aria-expanded={confirmOpen}
 				aria-controls="delete-app-form"
 				onclick={() => (confirmOpen ? closeConfirm() : (confirmOpen = true))}
@@ -179,8 +179,10 @@
 		>
 			<h2 class="label">Delete application</h2>
 			<p class="note">
-				Deletes this application{n ? ` and its ${n} endpoint${n === 1 ? '' : 's'}` : ''}. This
-				cannot be undone.
+				{n
+					? `Deletes this application and its ${n} endpoint${n === 1 ? '' : 's'}. Pending deliveries are canceled.`
+					: 'Deletes this application.'}
+				This cannot be undone.
 			</p>
 			<label for="confirm-name">Type <strong>{data.application.name}</strong> to confirm</label>
 			<div class="row">
@@ -197,7 +199,7 @@
 					{@attach focus}
 				/>
 				<button class="btn btn-danger" disabled={!nameMatches || deletingApp}>
-					Delete application
+					{deletingApp ? 'Deleting…' : 'Delete application'}
 				</button>
 				<button type="button" class="btn btn-ghost" onclick={closeConfirm}>Cancel</button>
 			</div>
@@ -346,7 +348,7 @@
 											<button
 												class="btn btn-s btn-danger"
 												disabled={deleting === ep.id}
-												aria-label="Confirm delete {ep.url}">Delete</button
+												aria-label="Delete endpoint {ep.url}">Delete</button
 											>
 											<button
 												type="button"
@@ -372,7 +374,7 @@
 											type="button"
 											id="del-{ep.id}"
 											class="icon-btn tip-end"
-											data-tip="Delete"
+											data-tip="Delete endpoint…"
 											onclick={() => (armed = ep.id)}
 											aria-label="Delete endpoint {ep.url}"
 										>
