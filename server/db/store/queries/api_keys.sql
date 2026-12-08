@@ -12,6 +12,6 @@ returning id, name, created_at, valid_until;
 delete from api_keys
 where id = $1;
 
--- name: DeleteApiKeyByEnvironment :execrows
+-- name: DeleteApiKeyByEnvironment :exec
 delete from api_keys
 where environment_id = $1;

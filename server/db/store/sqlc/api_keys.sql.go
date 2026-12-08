@@ -66,15 +66,12 @@ func (q *Queries) DeleteApiKey(ctx context.Context, id pgtype.UUID) (int64, erro
 	return result.RowsAffected(), nil
 }
 
-const deleteApiKeyByEnvironment = `-- name: DeleteApiKeyByEnvironment :execrows
+const deleteApiKeyByEnvironment = `-- name: DeleteApiKeyByEnvironment :exec
 delete from api_keys
 where environment_id = $1
 `
 
-func (q *Queries) DeleteApiKeyByEnvironment(ctx context.Context, environmentID pgtype.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteApiKeyByEnvironment, environmentID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteApiKeyByEnvironment(ctx context.Context, environmentID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteApiKeyByEnvironment, environmentID)
+	return err
 }
