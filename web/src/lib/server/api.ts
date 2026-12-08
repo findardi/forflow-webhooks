@@ -27,6 +27,15 @@ export type EndpointSecret = { secret: string };
 
 export type CreatedEndpoint = EndpointSecret & { result: Endpoint };
 
+export type ApiKey = {
+	id: string;
+	name: string;
+	created_at: string;
+	valid_until: string;
+};
+
+export type CreatedApiKey = ApiKey & { key: string };
+
 export type Message = {
 	id: string;
 	application_id: string;
