@@ -75,3 +75,41 @@ func (q *Queries) DeleteApiKeyByEnvironment(ctx context.Context, environmentID p
 	_, err := q.db.Exec(ctx, deleteApiKeyByEnvironment, environmentID)
 	return err
 }
+
+const listApiKeys = `-- name: ListApiKeys :many
+select id, name, created_at, valid_until from api_keys
+where environment_id = $1
+order by created_at asc
+`
+
+type ListApiKeysRow struct {
+	ID         pgtype.UUID        `json:"id"`
+	Name       string             `json:"name"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	ValidUntil pgtype.Timestamptz `json:"valid_until"`
+}
+
+func (q *Queries) ListApiKeys(ctx context.Context, environmentID pgtype.UUID) ([]ListApiKeysRow, error) {
+	rows, err := q.db.Query(ctx, listApiKeys, environmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListApiKeysRow{}
+	for rows.Next() {
+		var i ListApiKeysRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.ValidUntil,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

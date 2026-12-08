@@ -15,3 +15,8 @@ where id = $1;
 -- name: DeleteApiKeyByEnvironment :exec
 delete from api_keys
 where environment_id = $1;
+
+-- name: ListApiKeys :many
+select id, name, created_at, valid_until from api_keys
+where environment_id = $1
+order by created_at asc;

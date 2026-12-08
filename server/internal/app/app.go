@@ -127,6 +127,7 @@ func registerApiKeyRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {
 	h := apikeys.NewHandler(pool)
 
 	mux.HandleFunc("POST /environments/{envID}/api-keys", h.Create)
+	mux.HandleFunc("GET /environments/{envID}/api-keys", h.List)
 	mux.HandleFunc("DELETE /api-keys/{keyID}", h.Delete)
 }
 
