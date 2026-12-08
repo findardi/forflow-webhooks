@@ -43,13 +43,16 @@ API available today (Go, `server/internal/app/app.go`):
 - `GET /applications/{appID}/messages`. One row per delivery of the application's messages (`delivery_id`, `delivery_status`, `endpoint_url`), oldest first, deleted endpoints included. A message with no delivery appears once with those fields null.
 - `GET /applications/{appID}/deliveries/{deliveryID}`. One delivery: `status` (`pending`, `processing`, `succeeded`, `failed`, `canceled`), `attempt_count` (every send, success included), `next_attempt_at`, `created_at`, `updated_at`, `endpoint_url`, `message_id`, `payload`. 400 invalid ID, 404 when the delivery does not belong to the application.
 - `GET /applications/{appID}/deliveries/{deliveryID}/attempts`. One row per HTTP try, oldest first: `response_status` when the endpoint replied, otherwise `error_kind` (`dns`, `timeout`, `conn_refused`, `invalid_request`, `other`). Same 400/404 rules.
+- `POST /environments/{envID}/api-keys` with `{ name, expired_in }`; `expired_in` is one of `7days`, `30days`, `90days`, `120days`. Returns `{ id, name, created_at, valid_until, key }`; the `ff_` key appears only in this response (the API stores a SHA-256 hash). 400 invalid name, expiry, or environment ID; 404 environment not found or deleted.
+- `GET /environments/{envID}/api-keys`. Lists keys (`id`, `name`, `created_at`, `valid_until`), oldest first, expired ones included. Never includes the key or hash.
+- `DELETE /api-keys/{keyID}`. Revoke: hard delete. 400 invalid ID, 404 not found. Deleting an environment deletes its keys in the same transaction.
 - Both message lists also return `delivery_id`.
 - JSON responses use snake_case. Errors are plain text bodies.
 - Records: environment `id` (UUIDv7), `name`, `created_at`, `deleted_at`. Application `id` (UUIDv7), `environment_id`, `name`, `created_at`, `deleted_at`. Endpoint `id`, `application_id`, `url`, `created_at`. Message `id`, `application_id`, `payload`, `created_at`.
 
 Scope rules:
 
-- The dashboard covers only the APIs above. Do not design screens or fake data for event types or API keys until the API exists.
+- The dashboard covers only the APIs above. Do not design screens or fake data for event types until the API exists. API keys are not yet checked on any request.
 - No auth for now. Login and the auto-created organization come later. Environments have no rename yet.
 - No update endpoints exist yet. A separate worker process sends pending deliveries and retries failures on a schedule, up to 7 attempts.
 

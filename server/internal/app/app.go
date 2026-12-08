@@ -11,6 +11,7 @@ import (
 
 	"github.com/findardi/forflow-webhooks/server/db"
 	"github.com/findardi/forflow-webhooks/server/db/store/sqlc"
+	"github.com/findardi/forflow-webhooks/server/internal/apikeys"
 	"github.com/findardi/forflow-webhooks/server/internal/application"
 	"github.com/findardi/forflow-webhooks/server/internal/config"
 	"github.com/findardi/forflow-webhooks/server/internal/delivery"
@@ -97,6 +98,7 @@ func NewRouter(pool *pgxpool.Pool, aead cipher.AEAD, dev bool) http.Handler {
 
 	registerEnvironmentRoutes(mux, pool)
 	registerApplicationRoutes(mux, pool)
+	registerApiKeyRoutes(mux, pool)
 	registerEndpointRoutes(mux, pool, aead, dev)
 	registerMessageRoutes(mux, pool)
 	registerDeliveryRoutes(mux, pool)
@@ -119,6 +121,14 @@ func registerApplicationRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {
 	mux.HandleFunc("POST /environments/{envID}/applications", h.Create)
 	mux.HandleFunc("GET /environments/{envID}/applications", h.List)
 	mux.HandleFunc("DELETE /applications/{appID}", h.Delete)
+}
+
+func registerApiKeyRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {
+	h := apikeys.NewHandler(pool)
+
+	mux.HandleFunc("POST /environments/{envID}/api-keys", h.Create)
+	mux.HandleFunc("GET /environments/{envID}/api-keys", h.List)
+	mux.HandleFunc("DELETE /api-keys/{keyID}", h.Delete)
 }
 
 func registerEndpointRoutes(mux *http.ServeMux, pool *pgxpool.Pool, aead cipher.AEAD, dev bool) {

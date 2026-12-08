@@ -18,6 +18,9 @@
 		`${base}/${app?.id}?tab=messages${endpoint ? `&endpoint=${encodeURIComponent(endpoint)}` : ''}`
 	);
 	const endpointCount = $derived(page.data.endpoints?.length);
+	const onKeys = $derived(page.route.id?.endsWith('/api-keys') ?? false);
+	const keysHref = $derived(`/environments/${env?.id}/api-keys`);
+	const keyCount = $derived(page.data.apiKeys?.length);
 
 	let switchingEnv = $state(false);
 	let switching = $state(false);
@@ -69,9 +72,19 @@
 						</ul>
 					</details>
 
-					<a class="item domain" href={base} aria-current={app ? undefined : 'page'}
-						>Applications <span class="count">{apps.length}</span></a
-					>
+					<ul class="sections env-sections">
+						<li>
+							<a class="item" href={base} aria-current={app || onKeys ? undefined : 'page'}
+								>Applications <span class="count">{apps.length}</span></a
+							>
+						</li>
+						<li>
+							<a class="item" href={keysHref} aria-current={onKeys ? 'page' : undefined}
+								>API keys
+								{#if keyCount !== undefined}<span class="count">{keyCount}</span>{/if}</a
+							>
+						</li>
+					</ul>
 				</div>
 			{:else}
 				<a class="item domain" href="/environments" aria-current="page"
@@ -148,6 +161,9 @@
 						{:else}
 							<li aria-current="page">{onMessages ? 'Messages' : 'Endpoints'}</li>
 						{/if}
+					{:else if onKeys}
+						<li><a href={base}>{env.name}</a></li>
+						<li aria-current="page">API keys</li>
 					{:else}
 						<li aria-current="page">{env.name}</li>
 					{/if}
@@ -259,10 +275,6 @@
 	.env-scope {
 		padding-top: 0;
 		border-top: 0;
-	}
-
-	.env-scope .domain {
-		margin-top: 8px;
 	}
 
 	.scope-label {
@@ -422,6 +434,7 @@
 		/* Small screens drop the overview links and labels: each switcher lists its All link. */
 		.rail-nav:not(:has(.scope)),
 		.domain,
+		.rail-nav:has(.scope + .scope) .env-sections,
 		.scope-label,
 		.crumbs {
 			display: none;

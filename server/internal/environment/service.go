@@ -113,6 +113,10 @@ func (s *Service) Delete(ctx context.Context, environmentID string) error {
 		return fmt.Errorf("cancel deliveries: %w", err)
 	}
 
+	if err := q.DeleteApiKeyByEnvironment(ctx, envID); err != nil {
+		return fmt.Errorf("delete api_keys: %w", err)
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit delete: %w", err)
 	}
