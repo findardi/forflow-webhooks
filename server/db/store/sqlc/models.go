@@ -10,6 +10,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ApiKey struct {
+	ID            pgtype.UUID        `json:"id"`
+	EnvironmentID pgtype.UUID        `json:"environment_id"`
+	Name          string             `json:"name"`
+	KeyHash       []byte             `json:"key_hash"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	ValidUntil    pgtype.Timestamptz `json:"valid_until"`
+}
+
 type Application struct {
 	ID            pgtype.UUID        `json:"id"`
 	Name          string             `json:"name"`
