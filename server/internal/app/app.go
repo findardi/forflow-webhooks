@@ -142,8 +142,9 @@ func registerEndpointRoutes(mux *http.ServeMux, pool *pgxpool.Pool, aead cipher.
 
 func registerMessageRoutes(mux *http.ServeMux, pool *pgxpool.Pool) {
 	h := message.NewHandler(pool)
+	keys := apikeys.NewService(pool)
 
-	mux.HandleFunc("POST /applications/{appID}/messages", h.CreateMessage)
+	mux.HandleFunc("POST /applications/{appID}/messages", keys.Require(h.CreateMessage))
 	mux.HandleFunc("GET /applications/{appID}/messages", h.ListByApplication)
 	mux.HandleFunc("GET /applications/{appID}/endpoints/{endpointID}/messages", h.ListMessage)
 }

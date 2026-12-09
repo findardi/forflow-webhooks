@@ -18,7 +18,9 @@ insert into messages
 select $1, $2
 where exists (
     select 1 from applications
-    where id = $1 and deleted_at is null
+    where id = $1
+    and deleted_at is null
+    and environment_id = $3
 )
 returning id, application_id, payload, created_at
 `
@@ -26,10 +28,11 @@ returning id, application_id, payload, created_at
 type CreateMessagesParams struct {
 	ApplicationID pgtype.UUID     `json:"application_id"`
 	Payload       json.RawMessage `json:"payload"`
+	EnvironmentID pgtype.UUID     `json:"environment_id"`
 }
 
 func (q *Queries) CreateMessages(ctx context.Context, arg CreateMessagesParams) (Message, error) {
-	row := q.db.QueryRow(ctx, createMessages, arg.ApplicationID, arg.Payload)
+	row := q.db.QueryRow(ctx, createMessages, arg.ApplicationID, arg.Payload, arg.EnvironmentID)
 	var i Message
 	err := row.Scan(
 		&i.ID,
