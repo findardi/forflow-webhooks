@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { dateShort } from '#lib/format.ts';
 	import type { DeliveredMessage, Endpoint } from '#lib/server/api.ts';
 
 	type Props = {
 		appHref: string;
+		keysHref: string;
 		endpoints: Endpoint[];
 		endpointId: string | null;
 		messages: DeliveredMessage[];
 	};
 
-	let { appHref, endpoints, endpointId, messages }: Props = $props();
+	let { appHref, keysHref, endpoints, endpointId, messages }: Props = $props();
 
 	const sample = '{\n  "type": "test.ping",\n  "data": { "hello": "world" }\n}';
 
@@ -20,17 +21,28 @@
 	let draft = $state(sample);
 	let sending = $state(false);
 	let error = $state<string>();
+	let errorField = $state<'key' | 'payload'>();
+	let apiKey = $state('');
 	let sent = $state<string>();
 	let trigger = $state<HTMLButtonElement>();
 
 	async function close() {
 		open = false;
-		error = undefined;
+		error = errorField = undefined;
 		await tick();
 		trigger?.focus();
 	}
 
-	const focus = (node: HTMLTextAreaElement) => node.focus();
+	const focusFirst = (form: HTMLFormElement) => {
+		form.querySelector<HTMLElement>(untrack(() => apiKey) ? '#payload' : '#api-key')?.focus();
+	};
+
+	const onKeydown = (
+		e: KeyboardEvent & { currentTarget: HTMLInputElement | HTMLTextAreaElement }
+	) => {
+		if (e.key === 'Escape') close();
+		if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+	};
 
 	// Keep the tab and endpoint in the action URL; a bare ?/send would land back on Endpoints.
 	const action = $derived(`?tab=messages${endpointId ? `&endpoint=${endpointId}` : ''}&/send`);
@@ -81,6 +93,7 @@
 		class="compose"
 		method="POST"
 		{action}
+		{@attach focusFirst}
 		use:enhance={() => {
 			sending = true;
 			return async ({ result, update }) => {
@@ -88,6 +101,7 @@
 				sending = false;
 				if (result.type === 'failure') {
 					error = String(result.data?.message ?? 'Could not send the message.');
+					errorField = result.data?.field === 'key' ? 'key' : 'payload';
 				} else if (result.type === 'success') {
 					sent = String(result.data?.sent ?? '');
 					draft = sample;
@@ -96,11 +110,31 @@
 			};
 		}}
 	>
-		<label for="payload" class="label">Send message</label>
+		<h2 class="label">Send message</h2>
 		<p class="note">
-			Any JSON value. Forflow stores it and creates one delivery for each endpoint of this
-			application.
+			Sent the way your backend sends it, with an API key from this environment. Forflow stores the
+			payload and creates one delivery for each endpoint of this application.
 		</p>
+		<label for="api-key" class="field-label">API key</label>
+		<input
+			id="api-key"
+			class="field mono key"
+			name="api_key"
+			type="password"
+			required
+			autocomplete="off"
+			spellcheck="false"
+			placeholder="ff_…"
+			bind:value={apiKey}
+			onkeydown={onKeydown}
+			aria-invalid={errorField === 'key' ? 'true' : undefined}
+			aria-describedby={errorField === 'key' ? 'payload-error api-key-hint' : 'api-key-hint'}
+		/>
+		<p id="api-key-hint" class="field-hint">
+			Forflow shows a key only once, when it is created. No key at hand?
+			<a href={keysHref}>Create one in API keys</a>.
+		</p>
+		<label for="payload" class="field-label payload-label">Payload</label>
 		<textarea
 			id="payload"
 			class="field mono"
@@ -109,13 +143,9 @@
 			spellcheck="false"
 			autocomplete="off"
 			bind:value={draft}
-			onkeydown={(e) => {
-				if (e.key === 'Escape') close();
-				if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
-			}}
-			aria-invalid={error ? 'true' : undefined}
-			aria-describedby={error ? 'payload-error' : 'payload-hint'}
-			{@attach focus}></textarea>
+			onkeydown={onKeydown}
+			aria-invalid={errorField === 'payload' ? 'true' : undefined}
+			aria-describedby={errorField === 'payload' ? 'payload-error' : 'payload-hint'}></textarea>
 		<div class="row">
 			<button class="btn btn-key" disabled={sending}>Send message</button>
 			<button type="button" class="btn btn-ghost" onclick={close}>Cancel</button>
@@ -266,8 +296,31 @@
 	}
 
 	.note {
+		max-width: 68ch;
 		margin-bottom: 6px;
 		color: var(--ink-2);
+	}
+
+	.field-label {
+		color: var(--ink-2);
+		font-weight: 500;
+	}
+
+	.payload-label {
+		margin-top: 10px;
+	}
+
+	.key {
+		max-width: 560px;
+	}
+
+	.field-hint {
+		color: var(--ink-2);
+		font-size: 14px;
+	}
+
+	.field-hint a:hover {
+		color: var(--ink);
 	}
 
 	textarea.field {

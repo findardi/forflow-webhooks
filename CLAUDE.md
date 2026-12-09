@@ -28,7 +28,7 @@ This is a learning project, not a production product. Build one stage at a time.
 
 ## Setup
 
-Required tools: `go`, `bun`, `docker`, `goose`, `sqlc`, `golangci-lint`.
+Required tools: `go`, `bun`, `docker`, `goose`, `sqlc`, `golangci-lint`, `google-chrome-stable`. Playwright is a dev dependency of `web/`.
 
 ```sh
 cp env.example .env   # Makefile includes .env; DATABASE_URL, GOOSE_DRIVER, GOOSE_MIGRATION_DIR come from it
@@ -86,19 +86,32 @@ Event subscription (fan-out):
 
 ## UI / UX verification
 
-Check every UI or UX change with the local `google-chrome-stable`. Do not use the Claude in Chrome extension.
+Test every UI or UX change with Playwright driving the local `google-chrome-stable` (`channel: 'chrome'`). Do not download Playwright's bundled Chromium. Do not use the Claude in Chrome extension.
 
 1. Check the ports first: `ss -ltn | rg ':8080|:5173'`. The user usually runs the API (`:8080`) and the web dev server (`:5173`) already. Use their servers. Start your own only if a port is free. Never stop a process by name (`pkill -x api`, `pkill -f cmd/api`): that also kills the user's servers. Stop only the PID you started. Restarting the API in dev mode truncates messages, deliveries, and attempts.
-2. Take screenshots with headless Chrome, then read the PNG files. Use a throwaway profile in the scratchpad.
+2. Write the test as a script in the scratchpad. Run it with `NODE_PATH=<repo>/web/node_modules bun <scratchpad>/<script>.ts`, so the import resolves to the web package's Playwright. Use a throwaway profile in the scratchpad.
 
-   ```sh
-   google-chrome-stable --headless=new --disable-gpu --hide-scrollbars \
-     --user-data-dir=<scratchpad>/chrome --window-size=1280,800 \
-     --screenshot=<scratchpad>/shots/<name>.png http://localhost:5173/<path>
+   ```ts
+   import { chromium } from 'playwright';
+
+   const browser = await chromium.launchPersistentContext('<scratchpad>/chrome', {
+   	channel: 'chrome',
+   	headless: false,
+   	slowMo: 250,
+   	viewport: { width: 1280, height: 800 }
+   });
+   const page = browser.pages()[0] ?? (await browser.newPage());
+   await page.goto('http://localhost:5173/<path>');
+   await page.getByRole('button', { name: 'Send message…' }).click();
+   await page.screenshot({ path: '<scratchpad>/shots/<name>.png' });
+   await browser.close();
    ```
 
-   Take every changed page at desktop (`1280,800`) and mobile (`390,844`). Include the empty and error states (for example an unknown ID that returns 404).
-3. Test form actions with curl. SvelteKit needs the `Origin` header:
+   - Run headed (`headless: false`) so the user can watch the process. Use headless only when the user asks or no display is available.
+   - Drive real interactions: clicks, typing, dropdowns, Escape, focus order, copy buttons, create and delete flows.
+   - Screenshot every changed page at desktop (`1280,800`) and mobile (`390,844`), then read the PNG files. Include the empty and error states (for example an unknown ID that returns 404).
+   - Close the browser when the test is done and nothing is left half-way (no open dialog, no pending form, test rows cleaned up).
+3. Test form actions with curl too. SvelteKit needs the `Origin` header:
 
    ```sh
    curl -s -w ' [%{http_code}]\n' -H 'Origin: http://localhost:5173' -H 'Accept: application/json' \
@@ -107,6 +120,4 @@ Check every UI or UX change with the local `google-chrome-stable`. Do not use th
    ```
 
    Prefer error cases that do not write data. Tell the user about any test rows you create.
-4. When the user wants to see the result, open a visible window with a separate profile:
-   `nohup google-chrome-stable --user-data-dir=<scratchpad>/chrome-view --no-first-run --new-window http://localhost:5173/ >/dev/null 2>&1 &`
-5. Headless screenshots cannot click. Tell the user which interactions (dropdowns, create flows) you did not check.
+4. Tell the user which interactions you did not check.

@@ -38,7 +38,7 @@ API available today (Go, `server/internal/app/app.go`):
 - `GET /applications/{appID}/endpoints`. Lists endpoints, oldest first. Never includes the secret.
 - `POST /applications/{appID}/endpoints/{endpointID}/secret/rotate`. Returns `{ secret }`, the new signing secret, shown only in this response. The previous secret keeps signing for 24 hours; rotating again inside that window ends it immediately. 400 invalid ID, 404 endpoint not found or deleted.
 - `DELETE /applications/{appID}` and `DELETE /applications/{appID}/endpoints/{endpointID}`. Soft delete; deleting an application deletes its endpoints. Either way, pending deliveries of the removed endpoints become `canceled`; succeeded and failed stay.
-- `POST /applications/{appID}/messages` with `{ payload }` (any JSON value except null, request body under 4 KB). Creates one `pending` delivery per live endpoint in the same transaction. 400 invalid payload or app ID, 404 application not found.
+- `POST /applications/{appID}/messages` with `Authorization: Bearer <api key>` (scheme case-insensitive) and `{ payload }` (any JSON value except null, request body under 4 KB). Creates one `pending` delivery per live endpoint in the same transaction. 401 key missing, unknown, or expired; 400 invalid payload or app ID; 404 application not found or not in the key's environment.
 - `GET /applications/{appID}/endpoints/{endpointID}/messages`. Messages delivered to that endpoint with their `delivery_status` (`pending`, `succeeded`, `failed`, `canceled`), oldest first.
 - `GET /applications/{appID}/messages`. One row per delivery of the application's messages (`delivery_id`, `delivery_status`, `endpoint_url`), oldest first, deleted endpoints included. A message with no delivery appears once with those fields null.
 - `GET /applications/{appID}/deliveries/{deliveryID}`. One delivery: `status` (`pending`, `processing`, `succeeded`, `failed`, `canceled`), `attempt_count` (every send, success included), `next_attempt_at`, `created_at`, `updated_at`, `endpoint_url`, `message_id`, `payload`. 400 invalid ID, 404 when the delivery does not belong to the application.
@@ -52,7 +52,7 @@ API available today (Go, `server/internal/app/app.go`):
 
 Scope rules:
 
-- The dashboard covers only the APIs above. Do not design screens or fake data for event types until the API exists. API keys are not yet checked on any request.
+- The dashboard covers only the APIs above. Do not design screens or fake data for event types until the API exists. API keys guard only message creation; every other route stays open until dashboard login exists.
 - No auth for now. Login and the auto-created organization come later. Environments have no rename yet.
 - No update endpoints exist yet. A separate worker process sends pending deliveries and retries failures on a schedule, up to 7 attempts.
 
