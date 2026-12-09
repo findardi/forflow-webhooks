@@ -4,7 +4,9 @@ insert into messages
 select sqlc.arg(application_id), sqlc.arg(payload)
 where exists (
     select 1 from applications
-    where id = sqlc.arg(application_id) and deleted_at is null
+    where id = sqlc.arg(application_id)
+    and deleted_at is null
+    and environment_id = sqlc.arg(environment_id)
 )
 returning *;
 

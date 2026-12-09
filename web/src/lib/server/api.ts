@@ -99,17 +99,18 @@ export async function api<T>(
 	fetch: typeof globalThis.fetch,
 	path: string,
 	body?: unknown,
-	method = body === undefined ? 'GET' : 'POST'
+	method = body === undefined ? 'GET' : 'POST',
+	headers: Record<string, string> = {}
 ) {
 	let res: Response;
 	try {
 		res = await fetch(
 			baseUrl() + path,
 			body === undefined
-				? { method }
+				? { method, headers }
 				: {
 						method,
-						headers: { 'content-type': 'application/json' },
+						headers: { 'content-type': 'application/json', ...headers },
 						body: typeof body === 'string' ? body : JSON.stringify(body)
 					}
 		);

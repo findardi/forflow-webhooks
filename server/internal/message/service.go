@@ -53,6 +53,7 @@ func (s *Service) CreateMessage(ctx context.Context, request CreateMessage) (sql
 
 	message, err := q.CreateMessages(ctx, sqlc.CreateMessagesParams{
 		ApplicationID: appID,
+		EnvironmentID: request.EnvironmentID,
 		Payload:       request.Payload,
 	})
 

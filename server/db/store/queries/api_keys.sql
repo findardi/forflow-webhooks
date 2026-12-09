@@ -20,3 +20,7 @@ where environment_id = $1;
 select id, name, created_at, valid_until from api_keys
 where environment_id = $1
 order by created_at asc;
+
+-- name: GetApiKeyEnvironment :one
+select environment_id from api_keys
+where key_hash = $1 and valid_until > now();

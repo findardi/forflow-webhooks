@@ -212,6 +212,7 @@
 	{#if data.tab === 'messages'}
 		<Messages
 			appHref="/environments/{data.environment.id}/applications/{data.application.id}"
+			keysHref="/environments/{data.environment.id}/api-keys"
 			endpoints={data.endpoints}
 			endpointId={data.endpointId}
 			messages={data.messages}

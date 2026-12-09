@@ -94,30 +94,59 @@ export const actions = {
 		};
 	},
 	send: async ({ request, fetch, params }) => {
-		const raw = String((await request.formData()).get('payload') ?? '').trim();
+		const data = await request.formData();
+		const raw = String(data.get('payload') ?? '').trim();
+		const key = String(data.get('api_key') ?? '').trim();
+		if (!key) {
+			return fail(400, {
+				payload: raw,
+				field: 'key',
+				message: 'Paste an API key from this environment.'
+			});
+		}
+
 		let parsed: unknown;
 		try {
 			parsed = JSON.parse(raw);
 		} catch {
-			return fail(400, { payload: raw, message: 'Payload must be valid JSON.' });
+			return fail(400, { payload: raw, field: 'payload', message: 'Payload must be valid JSON.' });
 		}
 		if (parsed === null) {
 			return fail(400, {
 				payload: raw,
+				field: 'payload',
 				message: 'Payload cannot be null. Send an object or value.'
 			});
 		}
 
 		let sent: Message;
 		try {
-			sent = await api<Message>(fetch, `/applications/${params.id}/messages`, `{"payload":${raw}}`);
+			sent = await api<Message>(
+				fetch,
+				`/applications/${params.id}/messages`,
+				`{"payload":${raw}}`,
+				'POST',
+				{ authorization: `Bearer ${key}` }
+			);
 		} catch (e) {
+			if (e instanceof ApiError && e.status === 401) {
+				return fail(401, {
+					payload: raw,
+					field: 'key',
+					message: 'This API key is invalid or expired.'
+				});
+			}
 			if (e instanceof ApiError && e.status === 404) {
-				return fail(404, { payload: raw, message: 'This application no longer exists.' });
+				return fail(404, {
+					payload: raw,
+					field: 'key',
+					message: "This application is not in the key's environment, or it no longer exists."
+				});
 			}
 			if (e instanceof ApiError && e.status === 400) {
 				return fail(400, {
 					payload: raw,
+					field: 'payload',
 					message: 'The API rejected this payload. Keep it valid JSON under 4 KB.'
 				});
 			}

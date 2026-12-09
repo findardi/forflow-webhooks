@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/findardi/forflow-webhooks/server/internal/apikeys"
 	"github.com/findardi/forflow-webhooks/server/internal/helper"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -26,6 +27,7 @@ func (h *Handler) CreateMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.ApplicationID = r.PathValue("appID")
+	req.EnvironmentID = apikeys.EnvironmentID(r.Context())
 
 	result, err := h.svc.CreateMessage(r.Context(), req)
 	if err != nil {

@@ -76,6 +76,18 @@ func (q *Queries) DeleteApiKeyByEnvironment(ctx context.Context, environmentID p
 	return err
 }
 
+const getApiKeyEnvironment = `-- name: GetApiKeyEnvironment :one
+select environment_id from api_keys
+where key_hash = $1 and valid_until > now()
+`
+
+func (q *Queries) GetApiKeyEnvironment(ctx context.Context, keyHash []byte) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getApiKeyEnvironment, keyHash)
+	var environment_id pgtype.UUID
+	err := row.Scan(&environment_id)
+	return environment_id, err
+}
+
 const listApiKeys = `-- name: ListApiKeys :many
 select id, name, created_at, valid_until from api_keys
 where environment_id = $1
